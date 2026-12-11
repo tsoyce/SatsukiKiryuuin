@@ -50,6 +50,14 @@ const out = path.join(__dirname, 'out'); fs.mkdirSync(out, {recursive: true});
   r = await XS.Export.run(bm, {...bm.output, packaging: 'sheets', format: 'pdf', scope: 'range', range: '1-8', cutMarks: true});
   fs.writeFileSync(path.join(out, 'bookmarks-sheets.pdf'), Buffer.from(await r.blob.arrayBuffer()));
   assert.strictEqual(r.pages, 4); // 8 закладок по 6 на лист = 2 листа × 2 стороны
+  { // лист печатается в масштабе 100% и ровно А4, двусторонняя — с переворотом по длинному краю
+    const sh = await PDFLib.PDFDocument.load(new Uint8Array(await r.blob.arrayBuffer()));
+    const vp = sh.catalog.getViewerPreferences();
+    assert.strictEqual(vp.getPrintScaling(), 'None');
+    assert.strictEqual(vp.getDuplex(), 'DuplexFlipLongEdge');
+    const {width, height} = sh.getPage(0).getSize();
+    assert.ok(Math.abs(width - 210 * 72 / 25.4) < 0.01 && Math.abs(height - 297 * 72 / 25.4) < 0.01, width + '×' + height);
+  }
   const invd = await XS.Presets.invitation();
   r = await XS.Export.run(invd, {...invd.output, packaging: 'single', format: 'pdf'});
   fs.writeFileSync(path.join(out, 'invitation.pdf'), Buffer.from(await r.blob.arrayBuffer()));
