@@ -11,6 +11,9 @@
       pdf.registerFontkit(global.fontkit);
       pdf.setTitle(title || 'XSatsu');
       pdf.setProducer('XSatsu Студия'); pdf.setCreator('XSatsu Студия');
+      // Печать в масштабе 100%: иначе просмотрщик (Chrome, Acrobat) по умолчанию «вписывает» лист
+      // в область печати принтера, и А4 выходит уменьшенным на 3–6% — раскладка встык перестаёт совпадать с резом.
+      pdf.catalog.getOrCreateViewerPreferences().setPrintScaling(P.PrintScaling.None);
       return pdf;
     });
   }
@@ -129,6 +132,12 @@
       }
       if (o.cutMarks && !(it.back && duplex !== 'none')) XS.Impose.cutMarks(page, p, offset);
       await XS.pause();
+    }
+    // Подсказка просмотрщику, как переворачивать лист при двусторонней печати.
+    if (sides.length > 1 && !o.pageList) {
+      const vp = pdf.catalog.getOrCreateViewerPreferences(), D = global.PDFLib.Duplex;
+      const dup = o.duplex || 'long'; // «long»/«short» — край бумаги, как и в PDF
+      if (dup !== 'none') vp.setDuplex(dup === 'long' ? D.DuplexFlipLongEdge : D.DuplexFlipShortEdge);
     }
     return {blob: new Blob([await pdf.save()], {type: 'application/pdf'}), name: archiveName(doc, o, ' — печать.pdf'), files: 1, pages: pdf.getPageCount(), plan: p, warnings, localized};
   }
