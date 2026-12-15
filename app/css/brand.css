@@ -211,3 +211,8 @@ dialog[open] .dialog-head::after { animation: piping-in 600ms var(--ease-out, ea
 :root { accent-color: var(--accent); }
 /* Вариант выбора в окнах: выбранный — с тонкой золотой риской слева. */
 .choice:has(input:checked) { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* ---------- группа TSOY: плашка «Created by TSOY» под проектами ----------
+ * Кнопка и облако рисуются сами (vendor/tsoy-group.js, shadow DOM), здесь только место. */
+.home-credit { display: flex; justify-content: center; margin: 32px 0 8px; }
+.home-nav tsoy-group { align-self: center; }

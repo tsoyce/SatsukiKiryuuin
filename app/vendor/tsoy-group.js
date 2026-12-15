@@ -1,0 +1,334 @@
+/* @ds-bundle: {"format":4,"namespace":"TSOY","components":[{"name":"GroupButton"},{"name":"Badge"},{"name":"Mark"}]} */
+/* TSOY group widget 1.1.0 · tsoy-group.js
+ * Один файл без зависимостей. Даёт три элемента:
+ *   <tsoy-group here="tsoy-in"></tsoy-group>            кнопка группы: по наведению или нажатию открывает облако с проектами
+ *   <tsoy-group look="created"></tsoy-group>            та же кнопка в виде плашки «Created by TSOY»
+ *   <tsoy-badge kind="powered-id"></tsoy-badge>         плашка-ссылка «Powered by TSOY ID»
+ *   <tsoy-mark service="tsoy-id" size="48"></tsoy-mark> знак сервиса
+ * Почему веб-компоненты в shadow DOM: один и тот же файл встаёт на Laravel, PHP без фреймворка и PWA,
+ * и стили сайта не ломают виджет, а виджет не трогает сайт. Список проектов живёт здесь, в одном месте. */
+(function () {
+  'use strict';
+  if (window.TSOY && window.TSOY.version) return;
+
+  var VERSION = '1.1.0';
+  /* Форма TA (viewBox 417×260) — утверждена 11.12.2026, не меняется. Сервисы различаются цветом и фактурой. */
+  var TA = 'M0 0h194v56H0zM69 66h56V260h-56zM231.1 0h55l-69 260h-56zM289.1 0h56l72 260h-56z';
+  var PIX = (function () {
+    /* TSOY ID: ручная сетка 14×9 из финала 11.12, клетки 25.2×24.3 */
+    var cols = [2.3, 32.1, 61.9, 91.7, 121.5, 151.2, 181, 210.8, 240.6, 270.4, 300.2, 330, 359.7, 389.5];
+    var rows = [2.3, 31.2, 60.1, 89, 117.9, 146.8, 175.6, 204.5, 233.4];
+    var on = ['0-5,8-11', '0-5,8-11', '2-3,8-11', '2-3,7-8,11-12', '2-3,7-8,11-12', '2-3,7-8,11-12', '2-3,6-7,12-13', '2-3,6-7,12-13', '2-3,6-7,12-13'];
+    var d = '';
+    on.forEach(function (spec, r) {
+      spec.split(',').forEach(function (rg) {
+        var p = rg.split('-'); for (var c = +p[0]; c <= +p[1]; c++) d += 'M' + cols[c] + ' ' + rows[r] + 'h25.2v24.3h-25.2z';
+      });
+    });
+    return d;
+  })();
+
+  var SERVICES = {
+    'tsoy':       { name: 'TSOY',       stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid' },
+    /* v1.0.1: TSOY.IN — ядро группы и носит основной знак (решение владельца 15.12). Линии остались в mark(…, {tex:'lines'}) для графики. */
+    'tsoy-in':    { name: 'TSOY.IN',    stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid' },
+    'tsoy-id':    { name: 'TSOY ID',    stops: ['#b36cf0', '#7a2fd0'], tex: 'pixels' },
+    'tsoy-cloud': { name: 'TSOY.CLOUD', stops: ['#3b6cff', '#3d8cf7', '#38bdf8'], tex: 'dots' },
+    'cv':         { name: 'CV',         stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'outline' },
+    'xsatsu':     { name: 'XSatsu',     stops: ['#0b1d5e', '#023bb9', '#2f6bff'], tex: 'emblem' }
+  };
+
+  var PROJECTS = [
+    { id: 'tsoy-in',    url: 'https://tsoy.in',      ru: 'Банки, карты, вклады',      en: 'Banks, cards, deposits' },
+    { id: 'tsoy-id',    url: 'https://id.tsoy.my',   ru: 'Один вход везде',           en: 'One sign-in everywhere' },
+    { id: 'tsoy-cloud', url: 'https://tajelo.ru',    ru: 'Файлы, чаты, звонки',       en: 'Files, chats, calls' },
+    { id: 'xsatsu',     url: 'https://o.utmns.ru',   ru: 'Пригласительные и дипломы', en: 'Invitations and diplomas' },
+    { id: 'cv',         url: 'https://cv.tsoy.in',   ru: 'Опыт и проекты',            en: 'Experience and work' }
+  ];
+  var AUTHOR_URL = 'https://tsoy.in/author';
+  var ID_URL = 'https://id.tsoy.my';
+
+  var T = {
+    ru: { morning: 'Доброе утро', day: 'Добрый день', evening: 'Добрый вечер', night: 'Доброй ночи', group: 'Проекты TSOY',
+          here: 'вы здесь', author: 'Об авторе', id: 'Вход во все проекты через TSOY ID', created: 'Проект', powered: 'Вход через',
+          open: 'Проекты TSOY', close: 'Закрыть' },
+    en: { morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', night: 'Good night', group: 'TSOY projects',
+          here: 'you are here', author: 'Author', id: 'One TSOY ID for every project', created: 'Created by', powered: 'Powered by',
+          open: 'TSOY projects', close: 'Close' }
+  };
+
+  var uid = 0;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+  /* Знак сервиса строкой SVG. Фактура включается от 40 px по высоте: мельче линии и пиксели сливаются (решение 11.12). */
+  function mark(service, height, opts) {
+    var s = SERVICES[service] || SERVICES.tsoy;
+    var h = +height || 24, o = opts || {}, id = 'tg' + (++uid);
+    var tex = o.tex || ((o.solid || h < 40) && s.tex !== 'outline' && s.tex !== 'emblem' ? 'solid' : s.tex);
+    var label = o.label === false ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc(s.name) + '"';
+    if (tex === 'emblem') {
+      var C = 'M8.5 2.5h7l-2.4 8.4 8.4-2.4v7l-8.4-2.4 2.4 8.4h-7l2.4-8.4-8.4 2.4v-7l8.4 2.4z';
+      return '<svg viewBox="0 0 24 24" width="' + h + '" height="' + h + '"' + label + '><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">' +
+        stops(s.stops) + '</linearGradient></defs><rect width="24" height="24" rx="5" fill="url(#' + id + ')"/>' +
+        '<path d="' + C + '" fill="none" stroke="#e7c27d" stroke-width="1.3" stroke-linejoin="round" transform="translate(12 12) scale(.78) translate(-12 -12)"/></svg>';
+    }
+    var w = Math.round(h * 417 / 260 * 10) / 10;
+    var vb = '0 0 417 260', grad = '<linearGradient id="' + id + '" x1="0" y1="0" x2="417" y2="260" gradientUnits="userSpaceOnUse">' + stops(s.stops) + '</linearGradient>';
+    var body, defs = grad;
+    if (tex === 'pixels') body = '<path fill="url(#' + id + ')" d="' + PIX + '"/>';
+    else if (tex === 'outline') { vb = '-9 -9 435 278'; w = Math.round(h * 435 / 278 * 10) / 10; body = '<path fill="none" stroke="url(#' + id + ')" stroke-width="14" stroke-linejoin="miter" d="' + TA + '"/>'; }
+    else if (tex === 'lines' || tex === 'dots') {
+      var m = '';
+      if (tex === 'lines') for (var y = 0; y < 260; y += 20) m += '<rect y="' + y + '" width="417" height="12.4" fill="#fff"/>';
+      else for (var r = 0, yy = 9; yy < 270; yy += 18, r++) for (var x = (r % 2 ? 9 : 0); x < 427; x += 18) m += '<circle cx="' + x + '" cy="' + yy + '" r="7.6" fill="#fff"/>';
+      defs += '<mask id="' + id + 'm">' + m + '</mask>';
+      body = '<path fill="url(#' + id + ')" mask="url(#' + id + 'm)" d="' + TA + '"/>';
+    } else body = '<path fill="url(#' + id + ')" d="' + TA + '"/>';
+    return '<svg viewBox="' + vb + '" width="' + w + '" height="' + h + '"' + label + '><defs>' + defs + '</defs>' + body + '</svg>';
+  }
+  function stops(list) {
+    return list.map(function (c, i) { return '<stop offset="' + (list.length === 1 ? 0 : i / (list.length - 1)) + '" stop-color="' + c + '"/>'; }).join('');
+  }
+
+  function lang(el) {
+    var l = (el.getAttribute('lang') || document.documentElement.lang || 'ru').slice(0, 2).toLowerCase();
+    return T[l] ? l : 'ru';
+  }
+  /* Тема: атрибут theme, иначе тема сайта (class dark / data-theme / data-bs-theme), иначе система. */
+  function dark(el) {
+    var t = el.getAttribute('theme');
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    var h = document.documentElement, b = document.body, v = h.getAttribute('data-theme') || h.getAttribute('data-bs-theme') || (b && b.getAttribute('data-theme'));
+    if (v === 'dark' || h.classList.contains('dark') || (b && b.classList.contains('dark'))) return true;
+    if (v === 'light' || h.classList.contains('light')) return false;
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  var themed = new Set();
+  function syncTheme() { themed.forEach(function (el) { el.toggleAttribute('data-dark', dark(el)); }); }
+  if (window.MutationObserver) {
+    var themeObs = new MutationObserver(syncTheme);
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-bs-theme'] });
+    document.addEventListener('DOMContentLoaded', function () { if (document.body) themeObs.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-theme'] }); });
+  }
+  if (window.matchMedia) { var mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', syncTheme); }
+
+  function greeting(t) {
+    var h = new Date().getHours();
+    return h >= 5 && h < 12 ? t.morning : h < 18 && h >= 12 ? t.day : h >= 18 && h < 23 ? t.evening : t.night;
+  }
+
+  var BASE = ':host{all:initial;display:inline-block;vertical-align:middle;font-family:var(--tsoy-font,Onest,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);' +
+    '--ink:#14121f;--muted:#5d5a70;--line:rgba(20,18,31,.12);--chip:rgba(255,255,255,.72);--glass:rgba(255,255,255,.78);--hover:rgba(20,18,31,.05);--ring:#8b5cf6}' +
+    ':host([data-dark]){--ink:#f2f0fa;--muted:#a7a3bd;--line:rgba(255,255,255,.14);--chip:rgba(24,22,36,.6);--glass:rgba(22,20,34,.74);--hover:rgba(255,255,255,.07);--ring:#a78bfa}' +
+    'svg{display:block;flex:none}a,button{font:inherit;color:inherit}' +
+    '.chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);' +
+    'font-size:13px;line-height:1;text-decoration:none;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);' +
+    'transition:border-color .2s,box-shadow .2s,transform .2s;white-space:nowrap;position:relative}' +
+    '.chip:hover,.chip[aria-expanded=true]{border-color:transparent;box-shadow:0 0 0 1px rgba(139,92,246,.55),0 6px 20px -8px rgba(139,92,246,.55)}' +
+    '.chip:active{transform:scale(.97)}.chip:focus-visible{outline:2px solid var(--ring);outline-offset:2px}' +
+    '.chip .pre{color:var(--muted)}.chip b{font-weight:700;letter-spacing:.01em}' +
+    '.chip svg{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}.chip:hover svg,.chip[aria-expanded=true] svg{transform:rotate(-6deg) scale(1.08)}' +
+    '.icon{width:36px;height:36px;padding:0;justify-content:center}' +
+    '@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}';
+
+  var CLOUD = '.cloud{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;color:var(--ink);width:min(392px,calc(100vw - 16px));z-index:2147483000}' +
+    '.cloud:not(.show){display:none}' +
+    '.card{position:relative;overflow:hidden;border-radius:24px;padding:20px 16px 12px;background:var(--glass);border:1px solid var(--line);' +
+    '-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);' +
+    'box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 24px 64px -16px rgba(30,16,70,.35),0 4px 16px -4px rgba(30,16,70,.18);' +
+    'opacity:0;transform:translateY(var(--dy,8px)) scale(.97);transform-origin:var(--ox,20px) var(--oy,0);transition:opacity .18s ease,transform .32s cubic-bezier(.2,1.2,.4,1)}' +
+    '.in .card{opacity:1;transform:none}' +
+    '.orb{position:absolute;border-radius:50%;filter:blur(36px);opacity:.55;pointer-events:none;animation:drift 12s ease-in-out infinite alternate}' +
+    '.o1{width:180px;height:180px;top:-80px;left:-40px;background:#c13ad1}.o2{width:200px;height:200px;top:-60px;right:-80px;background:#22d3ee;animation-delay:-6s}' +
+    ':host([data-dark]) .orb{opacity:.38}' +
+    '@keyframes drift{to{transform:translate(24px,16px) scale(1.12)}}' +
+    '.head{position:relative;display:flex;align-items:center;gap:12px;padding:0 4px 16px}' +
+    '.head h2{margin:0;font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em}.head p{margin:4px 0 0;font-size:13px;color:var(--muted)}' +
+    '.x{margin-left:auto;align-self:flex-start;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;font-size:20px;line-height:1}' +
+    '.x:hover{background:var(--hover);color:var(--ink)}.x:focus-visible{outline:2px solid var(--ring)}' +
+    '.grid{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}' +
+    '.p{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;text-decoration:none;color:var(--ink);position:relative;' +
+    'opacity:0;transform:translateY(6px);transition:background .2s,transform .25s cubic-bezier(.2,1.2,.4,1),opacity .25s}' +
+    '.in .p{opacity:1;transform:none;transition-delay:calc(var(--i)*35ms + 40ms),calc(var(--i)*35ms + 40ms),calc(var(--i)*35ms + 40ms),0s}' +
+    'a.p:hover{background:var(--hover);transform:translateY(-2px);transition-delay:0s}a.p:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}' +
+    '.tile{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--hover);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}' +
+    'a.p:hover .tile{transform:rotate(-6deg) scale(1.06)}' +
+    '.p b{display:block;font-size:14px;line-height:1.2;font-weight:700}.p small{display:block;font-size:12px;line-height:1.3;color:var(--muted);margin-top:2px}' +
+    '.tile{background:color-mix(in srgb,var(--c) 12%,transparent)}a.p:hover{background:color-mix(in srgb,var(--c) 8%,transparent)}' +
+    '.wide{grid-column:1/-1}' +
+    '.cur{cursor:default;background:color-mix(in srgb,var(--c) 7%,transparent)}.cur small{color:var(--ink);font-weight:600}' +
+    '.cur .tile{box-shadow:0 0 0 1.5px var(--c) inset}' +
+    '.foot{position:relative;display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding:12px 4px 4px;border-top:1px solid var(--line);font-size:12px}' +
+    '.foot a{color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:24px}.foot a:hover{color:var(--ink)}' +
+    '@media (max-width:420px){.grid{grid-template-columns:minmax(0,1fr)}}';
+
+  /* ---------- <tsoy-group> ---------- */
+  function Group() { return Reflect.construct(HTMLElement, [], Group); }
+  Group.prototype = Object.create(HTMLElement.prototype);
+  Group.prototype.constructor = Group;
+  Group.observedAttributes = ['theme', 'here', 'look', 'lang', 'name'];
+  Group.prototype.connectedCallback = function () {
+    themed.add(this); this.toggleAttribute('data-dark', dark(this));
+    if (!this._root) { this._root = this.attachShadow({ mode: 'open' }); this.render(); }
+  };
+  Group.prototype.disconnectedCallback = function () { themed.delete(this); this.close(true); };
+  Group.prototype.attributeChangedCallback = function (n) {
+    if (!this._root) return;
+    if (n === 'theme') this.toggleAttribute('data-dark', dark(this)); else { this.close(true); this.render(); }
+  };
+  Group.prototype.render = function () {
+    var self = this, t = T[lang(this)], look = this.getAttribute('look') || 'button', here = this.getAttribute('here') || '';
+    var cid = 'tsoy-cloud-' + (++uid);
+    var inner = look === 'created' ? '<span class="pre">' + t.created + '</span>' + mark('tsoy', 12, { label: false }) + '<b>TSOY</b>'
+      : look === 'icon' ? mark('tsoy', 14, { label: false }) : mark('tsoy', 13, { label: false }) + '<b>TSOY</b>';
+    var name = (this.getAttribute('name') || '').trim();
+    var tiles = PROJECTS.map(function (p, i) {
+      var s = SERVICES[p.id], cur = p.id === here;
+      var body = '<span class="tile">' + mark(p.id, p.id === 'xsatsu' ? 28 : 16, { label: false }) + '</span><span><b>' + esc(s.name) + '</b><small>' +
+        (cur ? t.here : esc(p[t === T.en ? 'en' : 'ru'])) + '</small></span>';
+      var st = ' style="--i:' + i + ';--c:' + s.stops[s.stops.length > 2 ? 1 : 0] + '"';
+      var wide = PROJECTS.length % 2 && i === PROJECTS.length - 1 ? ' class="wide"' : '';
+      return '<li' + wide + '>' + (cur ? '<span class="p cur" aria-current="page"' + st + '>' + body + '</span>' : '<a class="p" href="' + p.url + '"' + st + '>' + body + '</a>') + '</li>';
+    }).join('');
+    this._root.innerHTML = '<style>' + BASE + CLOUD + '</style>' +
+      '<button class="chip' + (look === 'icon' ? ' icon' : '') + '" type="button" part="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="' + cid + '"' +
+      (look === 'icon' ? ' aria-label="' + t.open + '"' : '') + '>' + inner + '</button>' +
+      '<div class="cloud" id="' + cid + '" part="cloud" role="dialog" aria-label="' + t.group + '"' + ('popover' in HTMLElement.prototype ? ' popover="manual"' : '') + '>' +
+      '<div class="card"><i class="orb o1"></i><i class="orb o2"></i>' +
+      '<div class="head">' + mark('tsoy', 26, { label: false }) + '<div><h2>' + esc(greeting(t) + (name ? ', ' + name : '')) + '</h2><p>' + t.group + '</p></div>' +
+      '<button class="x" type="button" aria-label="' + t.close + '">×</button></div>' +
+      '<ul class="grid">' + tiles + '</ul>' +
+      '<div class="foot"><a href="' + ID_URL + '">' + mark('tsoy-id', 10, { label: false }) + t.id + '</a><a href="' + AUTHOR_URL + '">' + t.author + ' ›</a></div>' +
+      '</div></div>';
+    this._btn = this._root.querySelector('.chip');
+    this._cloud = this._root.querySelector('.cloud');
+    var timer;
+    function later(fn, ms) { clearTimeout(timer); timer = setTimeout(fn, ms); }
+    function mouse(e) { return e.pointerType === 'mouse'; }
+    this._btn.addEventListener('click', function () { self._open ? self.close() : self.open(); });
+    this._btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); self.open(true); } });
+    [this._btn, this._cloud].forEach(function (el) {
+      el.addEventListener('pointerenter', function (e) { if (mouse(e)) later(function () { self.open(); }, self._open ? 0 : 90); });
+      el.addEventListener('pointerleave', function (e) { if (mouse(e) && !self._pinned) later(function () { self.close(); }, 240); });
+    });
+    this._btn.addEventListener('pointerdown', function (e) { if (!mouse(e)) self._pinned = true; });
+    this._root.querySelector('.x').addEventListener('click', function () { self.close(); self._btn.focus(); });
+    this._cloud.addEventListener('keydown', function (e) { if (e.key === 'Escape') { self.close(); self._btn.focus(); } });
+  };
+  Group.prototype.open = function (focus) {
+    if (this._open) return;
+    var self = this, c = this._cloud;
+    this._open = true; this._btn.setAttribute('aria-expanded', 'true');
+    c.classList.add('show'); if (c.showPopover) c.showPopover();
+    this.place();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { c.classList.add('in'); }); });
+    if (focus) { var a = c.querySelector('a'); if (a) a.focus(); }
+    this._away = function (e) { var p = e.composedPath ? e.composedPath() : []; if (p.indexOf(self) < 0 && p.indexOf(c) < 0) self.close(); };
+    this._key = function (e) { if (e.key === 'Escape') self.close(); };
+    this._move = function () { self.place(); };
+    document.addEventListener('pointerdown', this._away, true);
+    document.addEventListener('keydown', this._key);
+    window.addEventListener('resize', this._move);
+    window.addEventListener('scroll', this._move, true);
+  };
+  Group.prototype.close = function (now) {
+    if (!this._open) return;
+    var c = this._cloud;
+    this._open = false; this._pinned = false;
+    this._btn.setAttribute('aria-expanded', 'false');
+    c.classList.remove('in');
+    document.removeEventListener('pointerdown', this._away, true);
+    document.removeEventListener('keydown', this._key);
+    window.removeEventListener('resize', this._move);
+    window.removeEventListener('scroll', this._move, true);
+    var self = this;
+    clearTimeout(this._hide);
+    this._hide = setTimeout(function () { if (self._open) return; if (c.hidePopover && c.matches(':popover-open')) c.hidePopover(); c.classList.remove('show'); }, now ? 0 : 180);
+  };
+  /* Облако встаёт под кнопкой, а если снизу тесно — над ней. Края экрана держат по 8 px. */
+  Group.prototype.place = function () {
+    var b = this._btn.getBoundingClientRect(), c = this._cloud, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var w = c.offsetWidth, h = c.offsetHeight, gap = 8;
+    var below = vh - b.bottom >= h + gap + 8 || b.top < h + gap + 8;
+    var top = below ? b.bottom + gap : b.top - gap - h;
+    /* кнопка справа — облако растёт влево, от её правого края */
+    var left = b.left + b.width / 2 > vw / 2 ? b.right - w : b.left;
+    left = Math.min(Math.max(8, left), vw - w - 8);
+    c.style.top = Math.max(8, top) + 'px'; c.style.left = left + 'px';
+    c.style.setProperty('--dy', below ? '-8px' : '8px');
+    c.style.setProperty('--ox', Math.round(b.left + b.width / 2 - left) + 'px');
+    c.style.setProperty('--oy', below ? '0' : '100%');
+  };
+
+  /* ---------- <tsoy-badge> ---------- */
+  var BADGES = {
+    'powered-id': { svc: 'tsoy-id', url: ID_URL, key: 'powered' },
+    'created':    { svc: 'tsoy', url: AUTHOR_URL, key: 'created' }
+  };
+  function Badge() { return Reflect.construct(HTMLElement, [], Badge); }
+  Badge.prototype = Object.create(HTMLElement.prototype);
+  Badge.prototype.constructor = Badge;
+  Badge.observedAttributes = ['kind', 'theme', 'lang', 'href'];
+  Badge.prototype.connectedCallback = function () { themed.add(this); this.toggleAttribute('data-dark', dark(this)); this.render(); };
+  Badge.prototype.disconnectedCallback = function () { themed.delete(this); };
+  Badge.prototype.attributeChangedCallback = function () { if (this.shadowRoot) { this.toggleAttribute('data-dark', dark(this)); this.render(); } };
+  Badge.prototype.render = function () {
+    var root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    var k = BADGES[this.getAttribute('kind')] || BADGES['powered-id'], t = T[lang(this)], s = SERVICES[k.svc];
+    root.innerHTML = '<style>' + BASE + '</style><a class="chip" part="badge" href="' + esc(this.getAttribute('href') || k.url) + '">' +
+      '<span class="pre">' + t[k.key] + '</span>' + mark(k.svc, 12, { label: false }) + '<b>' + esc(s.name) + '</b></a>';
+  };
+
+  /* ---------- <tsoy-mark> ---------- */
+  function Mark() { return Reflect.construct(HTMLElement, [], Mark); }
+  Mark.prototype = Object.create(HTMLElement.prototype);
+  Mark.prototype.constructor = Mark;
+  Mark.observedAttributes = ['service', 'size', 'solid'];
+  Mark.prototype.connectedCallback = function () { this.render(); };
+  Mark.prototype.attributeChangedCallback = function () { if (this.shadowRoot) this.render(); };
+  Mark.prototype.render = function () {
+    var root = this.shadowRoot || this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<style>:host{display:inline-block;line-height:0;vertical-align:middle}svg{display:block}</style>' +
+      mark(this.getAttribute('service') || 'tsoy', this.getAttribute('size') || 32, { solid: this.hasAttribute('solid') });
+  };
+
+  if (window.customElements) {
+    if (!customElements.get('tsoy-group')) customElements.define('tsoy-group', Group);
+    if (!customElements.get('tsoy-badge')) customElements.define('tsoy-badge', Badge);
+    if (!customElements.get('tsoy-mark')) customElements.define('tsoy-mark', Mark);
+  }
+
+  /* v1.1.0: слоты для сайтов, чей код не должен знать имён группы (SSO-движок публичный и нейтральный):
+   * сайт ставит пустые <span data-group-slot="icon|button|created|powered"></span>, а проект берёт из
+   * data-here у тега <script>. Виджет сам кладёт в слот нужный элемент. */
+  var HERE = (document.currentScript && document.currentScript.getAttribute('data-here')) || '';
+  function mountSlots() {
+    var list = document.querySelectorAll('[data-group-slot]:not([data-group-mounted])');
+    for (var i = 0; i < list.length; i++) {
+      var slot = list[i], look = slot.getAttribute('data-group-slot'), el;
+      if (look === 'powered') { el = document.createElement('tsoy-badge'); el.setAttribute('kind', 'powered-id'); }
+      else { el = document.createElement('tsoy-group'); el.setAttribute('look', look || 'button'); }
+      var here = slot.getAttribute('data-here') || HERE, ln = slot.getAttribute('lang'), nm = slot.getAttribute('data-name');
+      if (here && look !== 'powered') el.setAttribute('here', here);
+      if (ln) el.setAttribute('lang', ln);
+      if (nm) el.setAttribute('name', nm);
+      slot.setAttribute('data-group-mounted', '');
+      slot.appendChild(el);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountSlots); else mountSlots();
+
+  /* Для страниц без разметки: TSOY.GroupButton({here:'tsoy-in'}) вернёт готовый элемент. */
+  function make(tag) {
+    return function (props) {
+      var el = document.createElement(tag), p = props || {};
+      Object.keys(p).forEach(function (k) { if (p[k] === true) el.setAttribute(k, ''); else if (p[k] != null && p[k] !== false) el.setAttribute(k, p[k]); });
+      return el;
+    };
+  }
+  window.TSOY = {
+    version: VERSION, services: SERVICES, projects: PROJECTS, mark: mark,
+    mount: mountSlots, GroupButton: make('tsoy-group'), Badge: make('tsoy-badge'), Mark: make('tsoy-mark')
+  };
+})();
