@@ -1,5 +1,5 @@
 /* @ds-bundle: {"format":4,"namespace":"TSOY","components":[{"name":"GroupButton"},{"name":"Badge"},{"name":"Mark"}]} */
-/* TSOY group widget 1.3.0 · tsoy-group.js
+/* TSOY group widget 1.4.0 · tsoy-group.js
  * Один файл без зависимостей. Даёт три элемента:
  *   <tsoy-group here="tsoy-in"></tsoy-group>            кнопка группы: по наведению или нажатию открывает облако с проектами
  *   <tsoy-group look="created"></tsoy-group>            та же кнопка в виде плашки «Created by TSOY»
@@ -11,13 +11,14 @@
  * и стили сайта не ломают виджет, а виджет не трогает сайт.
  * 1.3.0: список проектов, подписи и адреса настраиваются в одном месте — админка tsoy.in «Сайт → Группа TSOY».
  * Виджет берёт их с https://tsoy.in/group/config.json (или data-config у <script>) на каждой странице — ответ живёт
- * минуту в HTTP-кэше; последний полученный список лежит в localStorage и рисуется сразу, без сети — он же или встроенный. */
+ * минуту в HTTP-кэше; последний полученный список лежит в localStorage и рисуется сразу, без сети — он же или встроенный.
+ * 1.4.0: знак TSOY ID — «отпечаток» (кольца), синий→бирюза под облик сайта входа; фиолетовые пиксели не подходили (решение владельца 16.12). */
 (function () {
   'use strict';
   if (window.TSOY && window.TSOY.version) return;
   var SCRIPT = document.currentScript;
 
-  var VERSION = '1.3.0';
+  var VERSION = '1.4.0';
   /* Форма TA (viewBox 417×260) — утверждена 11.12.2026, не меняется. Сервисы различаются цветом и фактурой. */
   var TA = 'M0 0h194v56H0zM69 66h56V260h-56zM231.1 0h55l-69 260h-56zM289.1 0h56l72 260h-56z';
   var PIX = (function () {
@@ -38,7 +39,8 @@
     'tsoy':       { name: 'TSOY',       stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid' },
     /* v1.0.1: TSOY.IN — ядро группы и носит основной знак (решение владельца 15.12). Линии остались в mark(…, {tex:'lines'}) для графики. */
     'tsoy-in':    { name: 'TSOY.IN',    stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid' },
-    'tsoy-id':    { name: 'TSOY ID',    stops: ['#b36cf0', '#7a2fd0'], tex: 'pixels' },
+      /* A504: TSOY ID — «отпечаток», синий→бирюза сайта входа (16.12). */
+  'tsoy-id':    { name: 'TSOY ID',    stops: ['#2f6bff', '#0d9bb5', '#10b39b'], tex: 'rings' },
     'tsoy-cloud': { name: 'TSOY.CLOUD', stops: ['#3b6cff', '#3d8cf7', '#38bdf8'], tex: 'dots' },
     'cv':         { name: 'CV',         stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'outline' },
     'xsatsu':     { name: 'XSatsu',     stops: ['#0b1d5e', '#023bb9', '#2f6bff'], tex: 'emblem' }
@@ -125,11 +127,12 @@
     var body, defs = grad;
     if (tex === 'pixels') body = '<path fill="url(#' + id + ')" d="' + PIX + '"/>';
     else if (tex === 'outline') { vb = '-9 -9 435 278'; w = Math.round(h * 435 / 278 * 10) / 10; body = '<path fill="none" stroke="url(#' + id + ')" stroke-width="14" stroke-linejoin="miter" d="' + TA + '"/>'; }
-    else if (tex === 'lines' || tex === 'dots') {
+    else if (tex === 'lines' || tex === 'dots' || tex === 'rings') {
       var m = '';
       if (tex === 'lines') for (var y = 0; y < 260; y += 20) m += '<rect y="' + y + '" width="417" height="12.4" fill="#fff"/>';
+      else if (tex === 'rings') for (var rr = 6; rr < 420; rr += 19) m += '<circle cx="208" cy="250" r="' + rr + '" fill="none" stroke="#fff" stroke-width="12"/>';
       else for (var r = 0, yy = 9; yy < 270; yy += 18, r++) for (var x = (r % 2 ? 9 : 0); x < 427; x += 18) m += '<circle cx="' + x + '" cy="' + yy + '" r="7.6" fill="#fff"/>';
-      defs += '<mask id="' + id + 'm">' + m + '</mask>';
+      defs += '<mask id="' + id + 'm" maskUnits="userSpaceOnUse" x="0" y="0" width="417" height="260">' + m + '</mask>';
       body = '<path fill="url(#' + id + ')" mask="url(#' + id + 'm)" d="' + TA + '"/>';
     } else body = '<path fill="url(#' + id + ')" d="' + TA + '"/>';
     return '<svg viewBox="' + vb + '" width="' + w + '" height="' + h + '"' + label + '><defs>' + defs + '</defs>' + body + '</svg>';
