@@ -21,6 +21,8 @@
   <script defer src="vendor/fflate.min.js"></script>
   <script defer src="vendor/petrovich.min.js"></script>
   <script defer src="vendor/qrcode.js"></script>
+  <!-- кнопка группы TSOY: облако с проектами автора и плашка Created by TSOY (vendor/README.md) -->
+  <script defer src="vendor/tsoy-group.js?v=1.1.0"></script>
   <script defer src="js/core/util.js?v=13"></script>
   <script defer src="js/core/guest-data.js?v=13"></script>
   <script defer src="js/core/model.js?v=13"></script>
@@ -90,6 +92,7 @@
         <button class="btn account-btn" type="button" data-account hidden></button>
         <button class="btn icon" type="button" data-whats-new title="Что нового в версии 4"><i data-icon="sparkle" data-size="17"></i></button>
         <button class="btn palette-btn" type="button" data-open-palette title="Все команды и поиск (Ctrl+K)"><i data-icon="search" data-size="15"></i><span>Команды</span><kbd>Ctrl K</kbd></button>
+        <tsoy-group look="icon" here="xsatsu"></tsoy-group>
         <button id="themeBtn" class="btn icon" type="button" title="Тёмная тема"></button>
         <button class="btn icon" type="button" data-open-settings title="Настройки"><i data-icon="settings" data-size="17"></i></button>
         <label class="btn"><input id="openProjectFile" type="file" accept=".json,application/json" hidden><i data-icon="folderOpen"></i><span class="lbl">Открыть файл проекта</span></label>
@@ -110,6 +113,7 @@
       <label class="search-wrap"><i data-icon="search"></i><input id="projectSearch" class="search" type="search" placeholder="Поиск по названию"></label></div>
     <div id="projectGrid" class="project-grid"></div>
     <p id="storageHint" class="muted small"></p>
+    <p class="home-credit"><tsoy-group look="created" lang="en" here="xsatsu"></tsoy-group></p>
   </section>
 
   <!-- РЕДАКТОР -->
