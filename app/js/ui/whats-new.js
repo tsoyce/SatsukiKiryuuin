@@ -60,7 +60,6 @@
   function init() {
     $('whatsNewClose').onclick = () => $('whatsNewDialog').close();
     $('whatsNewGo').onclick = () => { $('whatsNewDialog').close(); UI.Palette?.open(); };
-    document.querySelectorAll('[data-whats-new]').forEach(b => { b.onclick = () => open(true); });
     maybeShow();
     registerWorker();
     offlineBadge();

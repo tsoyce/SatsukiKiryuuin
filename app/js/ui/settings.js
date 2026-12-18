@@ -35,10 +35,6 @@
   function addTab(tab) { tabs.push(tab); }
   function init() {
     $('settingsClose').onclick = () => $('settingsDialog').close();
-    document.querySelectorAll('[data-open-settings]').forEach(b => { b.onclick = () => open(b.dataset.openSettings || undefined); });
-    const themeBtn = $('themeBtn');
-    const paint = () => { const dark = UI.Prefs.get('theme') === 'dark' || (UI.Prefs.get('theme') === 'auto' && global.matchMedia?.('(prefers-color-scheme: dark)').matches); themeBtn.innerHTML = XS.Icons.icon(dark ? 'sun' : 'moon', 17); themeBtn.title = dark ? 'Светлая тема' : 'Тёмная тема'; };
-    if (themeBtn) { themeBtn.onclick = () => { const dark = themeBtn.title === 'Светлая тема'; UI.Prefs.set({theme: dark ? 'light' : 'dark'}); }; paint(); UI.Prefs.onChange(paint); }
   }
   UI.Settings = {init, open, addTab, redraw: draw};
 })(typeof window !== 'undefined' ? window : globalThis);

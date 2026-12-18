@@ -123,17 +123,30 @@
     if (Api.user()) await Api.call('PUT', 'v1/settings/user', {[key]: value});
   }
 
-  /* ---------- кнопка аккаунта ---------- */
+  /* ---------- кнопка «Я»: аватар и меню ----------
+   * 4.5.0: шапка разгружена — тема, настройки, «Что нового», горячие клавиши, профиль и админка живут в одном
+   * меню за аватаром. Кнопка видна всегда, и без сервера: иначе до темы и настроек было бы не добраться. */
+  function initials(u) {
+    const words = String(u.name || u.login || '?').trim().split(/\s+/).filter(Boolean);
+    return ((words[0]?.[0] || '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+  }
   function paint() {
     const u = Api.user();
     document.querySelectorAll('[data-account]').forEach(btn => {
-      btn.hidden = !Api.available;
-      btn.innerHTML = u ? I('user', 16) + '<span class="acc-name">' + esc(u.name || u.login) + '</span>' : I('user', 16) + '<span>Войти</span>';
-      btn.title = u ? 'Аккаунт: ' + u.login + (u.role === 'admin' ? ' (администратор)' : '') : 'Войти: проекты на сервере, версии, совместная работа';
+      btn.classList.toggle('signed', !!u);
+      btn.classList.toggle('icon', !u && !Api.available);
+      btn.innerHTML = u ? '<span class="me-ava" aria-hidden="true">' + esc(initials(u)) + '</span>'
+        : I('user', 16) + (Api.available ? '<span class="me-lbl">Войти</span>' : '');
+      btn.title = u ? (u.name || u.login) + ' · ' + u.login + (u.role === 'admin' ? ' (администратор)' : '') : Api.available ? 'Войти, тема и настройки' : 'Тема и настройки';
+      btn.setAttribute('aria-label', u ? 'Меню: ' + (u.name || u.login) : 'Меню');
     });
     document.querySelectorAll('[data-server-only]').forEach(el => { el.hidden = !u; });
     document.querySelectorAll('[data-admin-only]').forEach(el => { el.hidden = u?.role !== 'admin'; });
     UI.Settings?.redraw && $('settingsDialog')?.open && UI.Settings.redraw();
+  }
+  function isDark() {
+    const t = UI.Prefs.get('theme');
+    return t === 'dark' || (t === 'auto' && !!global.matchMedia?.('(prefers-color-scheme: dark)').matches);
   }
   function paintNotice() {
     const n = $('siteNotice'); if (!n) return;
@@ -144,20 +157,33 @@
     n.classList.toggle('maintenance', !!maint);
   }
   function accountClick(e) {
-    if (!Api.user()) return authDialog('login');
+    e.stopPropagation();
     const menu = $('accountMenu');
+    if (!menu.hidden) { menu.hidden = true; return; }
+    const u = Api.user(), dark = isDark(), inEditor = !$('editor')?.hidden;
+    const item = (a, icon, label, extra = '') => `<button type="button" data-a="${a}">${I(icon)}<span>${label}</span>${extra}</button>`;
+    menu.innerHTML = (u ? `<div class="menu-head"><b>${esc(u.name || u.login)}</b><span class="muted small">${esc(u.login)}${u.role === 'admin' ? ' · администратор' : ''}</span></div>`
+        + item('account', 'user', 'Профиль и пароль') + (u.role === 'admin' ? item('admin', 'shield', 'Админка') : '') + '<hr>'
+      : Api.available ? item('login', 'user', 'Войти…', '<span class="muted small">проекты на сервере</span>') + '<hr>' : '')
+      + item('theme', dark ? 'sun' : 'moon', dark ? 'Светлая тема' : 'Тёмная тема')
+      + item('settings', 'settings', 'Настройки')
+      + (inEditor ? item('keys', 'keyboard', 'Горячие клавиши', '<span class="muted small">F1</span>') : '')
+      + item('whatsNew', 'sparkle', 'Что нового')
+      + (u ? '<hr>' + item('logout', 'logout', 'Выйти') : '');
     const r = e.currentTarget.getBoundingClientRect();
     menu.style.top = (r.bottom + 6) + 'px'; menu.style.right = Math.max(8, innerWidth - r.right) + 'px';
-    const u = Api.user();
-    menu.innerHTML = `<div class="menu-head"><b>${esc(u.name || u.login)}</b><span class="muted small">${esc(u.login)}${u.role === 'admin' ? ' · администратор' : ''}</span></div>
-      <button data-a="account">${I('settings')}Аккаунт и настройки</button>${u.role === 'admin' ? `<button data-a="admin">${I('shield')}Админка</button><button data-a="admin/users">${I('users')}Пользователи</button>` : ''}<hr><button data-a="logout">${I('logout')}Выйти</button>`;
     menu.hidden = false;
     menu.onclick = UI.safe(async ev => {
       const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
       menu.hidden = true;
-      if (a === 'logout') await logout(); else if (a.startsWith('admin')) location.hash = '#/' + a; else UI.Settings.open(a);
+      if (a === 'logout') await logout();
+      else if (a === 'login') authDialog('login');
+      else if (a === 'admin') location.hash = '#/admin';
+      else if (a === 'theme') UI.Prefs.set({theme: isDark() ? 'light' : 'dark'});
+      else if (a === 'keys') UI.Keys.help();
+      else if (a === 'whatsNew') UI.WhatsNew?.open(true);
+      else UI.Settings.open(a === 'account' ? 'account' : undefined);
     });
-    e.stopPropagation();
   }
 
   /* ---------- вкладки настроек ---------- */
@@ -329,6 +355,7 @@
   async function init() {
     document.querySelectorAll('[data-account]').forEach(b => { b.onclick = UI.safe(accountClick); });
     document.addEventListener('click', e => { const m = $('accountMenu'); if (m && !m.contains(e.target)) m.hidden = true; });
+    document.addEventListener('keydown', e => { const m = $('accountMenu'); if (e.key === 'Escape' && m && !m.hidden) m.hidden = true; });
     UI.Prefs.onChange(() => { if (!applying) pushPrefs(); });
     UI.Settings.addTab({id: 'account', title: 'Аккаунт', visible: () => !!Api.user(), render: accountTab});
     UI.Settings.addTab({id: 'admin', title: 'Админка', visible: () => Api.user()?.role === 'admin', render: adminTab});

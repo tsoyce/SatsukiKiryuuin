@@ -10,11 +10,11 @@
   <meta name="theme-color" content="#023bb9">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="description" content="XSatsu Студия: пригласительные, дипломы, бейджи, сертификаты и билеты по списку из Excel — ZIP по файлу на человека, общий PDF или листы для печати.">
-  <link rel="stylesheet" href="css/studio.css?v=14">
+  <link rel="stylesheet" href="css/studio.css?v=15">
   <link rel="stylesheet" href="css/motion.css?v=13">
   <link rel="stylesheet" href="css/brand.css?v=13">
   <link rel="stylesheet" href="css/admin.css?v=14">
-  <link rel="stylesheet" href="css/mobile.css?v=13">
+  <link rel="stylesheet" href="css/mobile.css?v=14">
   <script defer src="vendor/pdf-lib.min.js"></script>
   <script defer src="vendor/fontkit.umd.min.js"></script>
   <script defer src="vendor/pdf.min.js"></script>
@@ -56,10 +56,10 @@
   <script defer src="js/ui/motion.js?v=13"></script>
   <script defer src="js/ui/brand.js?v=13"></script>
   <script defer src="js/ui/mobile.js?v=13"></script>
-  <script defer src="js/ui/settings.js?v=13"></script>
+  <script defer src="js/ui/settings.js?v=14"></script>
   <script defer src="js/ui/selection.js?v=13"></script>
   <script defer src="js/ui/context-menu.js?v=13"></script>
-  <script defer src="js/ui/keys.js?v=13"></script>
+  <script defer src="js/ui/keys.js?v=14"></script>
   <script defer src="js/ui/stage.js?v=13"></script>
   <script defer src="js/ui/layers.js?v=13"></script>
   <script defer src="js/ui/data.js?v=13"></script>
@@ -71,11 +71,11 @@
   <script defer src="js/ui/tools.js?v=13"></script>
   <script defer src="js/ui/import-dialog.js?v=13"></script>
   <script defer src="js/ui/photos.js?v=13"></script>
-  <script defer src="js/ui/palette.js?v=14"></script>
-  <script defer src="js/ui/whats-new.js?v=13"></script>
+  <script defer src="js/ui/palette.js?v=15"></script>
+  <script defer src="js/ui/whats-new.js?v=14"></script>
   <script defer src="js/ui/forms.js?v=13"></script>
   <script defer src="js/ui/home.js?v=14"></script>
-  <script defer src="js/ui/account.js?v=15"></script>
+  <script defer src="js/ui/account.js?v=16"></script>
   <script defer src="js/ui/admin.js?v=15"></script>
   <script defer src="js/ui/admin-users.js?v=14"></script>
   <script defer src="js/ui/admin-projects.js?v=14"></script>
@@ -89,14 +89,10 @@
     <header class="home-top">
       <div class="brand"><span data-logo="36"></span><span class="brand-name">XSatsu <b>Студия</b></span></div>
       <nav class="home-nav">
-        <a class="btn admin-btn" href="#/admin" data-admin-only hidden title="Админка: пользователи, проекты, журнал, сервер"><i data-icon="shield" data-size="16"></i><span class="lbl">Админка</span></a>
-        <button class="btn account-btn" type="button" data-account hidden></button>
-        <button class="btn icon" type="button" data-whats-new title="Что нового в версии 4"><i data-icon="sparkle" data-size="17"></i></button>
         <button class="btn palette-btn" type="button" data-open-palette title="Все команды и поиск (Ctrl+K)"><i data-icon="search" data-size="15"></i><span>Команды</span><kbd>Ctrl K</kbd></button>
-        <tsoy-group look="icon" here="xsatsu"></tsoy-group>
-        <button id="themeBtn" class="btn icon" type="button" title="Тёмная тема"></button>
-        <button class="btn icon" type="button" data-open-settings title="Настройки"><i data-icon="settings" data-size="17"></i></button>
         <label class="btn"><input id="openProjectFile" type="file" accept=".json,application/json" hidden><i data-icon="folderOpen"></i><span class="lbl">Открыть файл проекта</span></label>
+        <tsoy-group look="icon" here="xsatsu"></tsoy-group>
+        <button class="btn me-btn" type="button" data-account aria-haspopup="menu"></button>
       </nav>
     </header>
     <p id="siteNotice" class="site-notice" hidden></p>
@@ -132,9 +128,7 @@
       </div>
       <span id="saveState" class="save-state">Сохранено</span>
       <button class="btn palette-btn compact" type="button" data-open-palette title="Все команды и поиск (Ctrl+K)"><i data-icon="search" data-size="15"></i><kbd>Ctrl K</kbd></button>
-      <button id="keysBtn" class="btn icon" title="Горячие клавиши (? или F1)"><i data-icon="keyboard" data-size="17"></i></button>
-      <button class="btn icon" type="button" data-open-settings title="Настройки"><i data-icon="settings" data-size="17"></i></button>
-      <button class="btn account-btn compact" type="button" data-account hidden></button>
+      <button class="btn me-btn compact" type="button" data-account aria-haspopup="menu"></button>
       <div class="menu-wrap">
         <button id="projectMenuBtn" class="btn" aria-haspopup="menu"><span class="lbl">Проект</span><i class="d-only" data-icon="chevronDown" data-size="14"></i><i class="m-only" data-icon="more" data-size="18"></i></button>
         <div id="projectMenu" class="menu" hidden>
