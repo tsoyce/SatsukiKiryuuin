@@ -14,6 +14,12 @@
     const managed = s.source === 'config';
     ctx.actions.innerHTML = s.enabled ? `<button class="btn primary" data-check>${I('check', 15)}Проверить связь</button>` : '';
     ctx.body.innerHTML = `${s.enabled ? '' : `<ul class="adm-warns"><li class="warn">${I('warn', 16)}<span>Вход через ${esc(s.name)} не установлен. В карточке портала в ${esc(s.name)} нажмите «Ссылка установки» и вставьте её ниже.</span></li></ul>`}
+      ${s.enabled ? `<section class="adm-card ${s.only ? 'is-alert' : ''}"><h3>${I('user', 16)}Как входят на сайт</h3>
+        <label class="adm-switch"><input type="checkbox" data-only ${s.only ? 'checked' : ''} ${managed ? 'disabled' : ''}><span class="sw"></span><span><b>Вход только через ${esc(s.name)}</b>
+          <small class="muted">«Войти» ведёт сразу к ${esc(s.name)} — без окна, логина и пароля. Регистрация и приглашения — тоже через ${esc(s.name)}; вход по паролю выключен.${managed ? ' Задаётся в config.php: sso.only.' : ''}</small></span></label>
+        <p class="muted small">Запасной вход, если ${esc(s.name)} недоступен: администраторы входят паролем по адресу <a href="#/login"><code>${esc(H.origin())}#/login</code></a>${s.localLogin ? ' (сейчас config.php разрешает пароль всем: sso.local_login)' : ''}. Пароля нет — его задаёт другой администратор («Пользователи → Временный пароль») или команда <code>bin/create-admin.php</code> на сервере.</p>
+        ${!s.meLinked ? `<p class="note">Чтобы включить, сначала войдите в Студию через ${esc(s.name)} сами.</p>` : ''}
+      </section>` : ''}
       <div class="adm-grid2">
         <section class="adm-card"><h3>${I('lock', 16)}Мост</h3>
           ${kv([['Провайдер', code(s.issuer)], ['Состояние', s.enabled ? H.chip('включён', 'good') + (managed ? ' ' + H.chip('из config.php', 'off') : '') : H.chip('не установлен', 'bad')],
@@ -22,7 +28,7 @@
             s.enabled ? ['Адрес возврата', code(s.redirectUri)] : null, s.enabled ? ['После выхода', code(s.postLogoutUri)] : null,
             s.backchannelUri ? ['Приёмник событий', code(s.backchannelUri)] : null, s.enabled ? ['Области', code(s.scopes)] : null,
             s.installedAt ? ['Установлен', esc(H.date(s.installedAt))] : null, s.owner ? ['Владелец установки', esc(s.owner.login) + (s.owner.email ? ' · ' + esc(s.owner.email) : '')] : null])}
-          <p class="muted small">Администратор Студии — слово «admin» портала или уровень от 70 в ${esc(s.name)}. Вход по паролю остаётся.</p>
+          <p class="muted small">Администратор Студии — слово «admin» портала или уровень от 70 в ${esc(s.name)}.${s.only ? '' : ' Вход по паролю остаётся.'}</p>
         </section>
         <section class="adm-card"><h3>${I('users', 16)}Люди</h3>
           ${kv([['Связаны с ' + esc(s.name), H.num(s.stats.linked)], ['Входов за 30 дней', H.num(s.stats.logins30)], ['Активных сеансов через мост', H.num(s.stats.sessions)],
@@ -51,6 +57,13 @@
       UI.toast(bad ? 'Есть проблемы: ' + bad : 'Связь в порядке.', !!bad);
     });
     ctx.actions.querySelector('[data-check]')?.addEventListener('click', check);
+    const only = ctx.body.querySelector('[data-only]');
+    if (only) only.onchange = UI.safe(async () => {
+      const on = only.checked;
+      if (on && !await H.confirm('Включить вход только через ' + s.name + '? Кнопка «Войти» поведёт сразу туда, пароль останется только запасным входом администраторов (' + H.origin() + '#/login).', {ok: 'Включить'})) { only.checked = false; return; }
+      try { await H.api('PUT', 'v1/admin/sso/only', {on}); } catch (e) { only.checked = !on; throw e; }
+      await XS.Api.init(); UI.toast(on ? 'Теперь «Войти» ведёт сразу в ' + s.name + '.' : 'Вход по паролю снова доступен всем.'); ctx.reload();
+    });
     const inst = ctx.body.querySelector('[data-install]');
     if (inst) inst.onsubmit = UI.safe(async e => { e.preventDefault(); await UI.busy('Забираю реквизиты…', () => H.api('POST', 'v1/admin/sso/install', H.form(inst))); UI.toast('Вход через ' + s.name + ' установлен.'); ctx.reload(); });
     const sec = ctx.body.querySelector('[data-secret]');

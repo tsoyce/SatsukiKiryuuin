@@ -75,6 +75,8 @@
       return;
     }
     UI.Admin?.close();
+    // Запасной вход по паролю (при «только через TSOY ID» — для администраторов)
+    if (location.hash === '#/login') UI.Account.passwordLogin();
     const invite = /^#\/invite\/([A-Za-z0-9]+)$/.exec(location.hash);
     if (invite) UI.Account.openInvite(invite[1]);
     const link = /^#\/link\/(.+)$/.exec(location.hash);

@@ -108,6 +108,7 @@ App::route('GET', '/v1/admin/sso', fn() => SsoAdmin::get());
 App::route('POST', '/v1/admin/sso/check', fn() => SsoAdmin::check());
 App::route('PUT', '/v1/admin/sso/secret', fn() => SsoAdmin::secret());
 App::route('POST', '/v1/admin/sso/install', fn() => SsoAdmin::install());
+App::route('PUT', '/v1/admin/sso/only', fn() => SsoAdmin::only());
 App::route('DELETE', '/v1/admin/sso', fn() => SsoAdmin::disable());
 App::route('POST', '/v1/admin/maintenance/cleanup', fn() => ServerStatus::runCleanup());
 

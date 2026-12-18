@@ -63,7 +63,7 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
 
   // Не настроено: кнопки нет, старт входа возвращает в Студию с объяснением
   let st = ok(await anon.api('GET', 'v1/auth/state'));
-  assert.deepStrictEqual(st.sso, {enabled: false, name: 'TSOY ID'});
+  assert.deepStrictEqual(st.sso, {enabled: false, name: 'TSOY ID', only: false});
   let r = await anon.go('GET', '/sso/login.php');
   assert.strictEqual(r.status, 302); assert.match(errorOf(r.location), /не настроен/);
 
@@ -73,7 +73,7 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   r = await anon.go('POST', '/sso/install.php', {body: 'ticket=' + encodeURIComponent(RP + '/sso/install.php?ticket=good-ticket'), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
   assert.match(r.data, /вход через TSOY ID включён/); assert.match(r.data, /Владелец установки/);
   st = ok(await anon.api('GET', 'v1/auth/state'));
-  assert.deepStrictEqual(st.sso, {enabled: true, name: 'TSOY ID'});
+  assert.deepStrictEqual(st.sso, {enabled: true, name: 'TSOY ID', only: false});
   assert.strictEqual(ok(await anon.api('GET', 'v1/health')).sso, true);
 
   // Старт входа для sso.js — JSON вместо редиректа; чужой «back» — на главную
@@ -193,6 +193,25 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   assert.strictEqual(ok(await admin.api('POST', 'v1/admin/sso/check')).rows.find(x => x.what === 'Реквизиты портала').state, 'fail');
   ok(await admin.api('POST', 'v1/admin/sso/install', {link: 'good-ticket'}));
   assert.strictEqual(ok(await anon.api('GET', 'v1/auth/state')).sso.enabled, true);
+
+  // «Вход только через TSOY ID»: включает только тот, кто сам вошёл через провайдера; пароль — запасной вход админов
+  ok(await admin.api('POST', 'v1/admin/users', {login: 'admin2', password: 'password5', role: 'admin'}));
+  const admin2 = new Browser(); ok(await admin2.api('POST', 'v1/auth/login', {login: 'admin2', password: 'password5'}));
+  ok(await admin2.api('PUT', 'v1/admin/sso/only', {on: true}), 422);
+  assert.strictEqual(ok(await admin.api('PUT', 'v1/admin/sso/only', {on: true})).only, true);
+  assert.deepStrictEqual(ok(await anon.api('GET', 'v1/auth/state')).sso, {enabled: true, name: 'TSOY ID', only: true});
+  r = await new Browser().api('POST', 'v1/auth/login', {login: 'maria', password: 'password2'});
+  assert.strictEqual(r.status, 403); assert.strictEqual(r.data.ssoOnly, true);
+  ok(await new Browser().api('POST', 'v1/auth/login', {login: 'maria', password: 'wrong-pass'}), 401); // неверный пароль — как обычно, без подсказки
+  const fb = new Browser(); ok(await fb.api('POST', 'v1/auth/login', {login: 'admin2', password: 'password5'}));
+  assert.ok(ok(await admin.api('GET', 'v1/admin/audit&action=login')).events.some(e => e.detail?.via === 'password-fallback'));
+  const inv2 = ok(await admin.api('POST', 'v1/admin/invites', {note: 'sso-only'}));
+  ok(await new Browser().api('POST', 'v1/auth/register', {invite: inv2.code, login: 'newbie', password: 'password6'}), 403);
+  ok(await admin.api('POST', 'v1/admin/sso/install', {link: 'good-ticket'}));
+  assert.strictEqual(ok(await admin.api('GET', 'v1/admin/sso')).only, true, 'переустановка не сбрасывает тумблер');
+  await ssoLogin(new Browser(), {sub: 'u-only', preferred_username: 'only'}).then(r => assert.ok(!errorOf(r.location)));
+  assert.strictEqual(ok(await admin.api('PUT', 'v1/admin/sso/only', {on: false})).only, false);
+  ok(await new Browser().api('POST', 'v1/auth/login', {login: 'maria', password: 'password2'}));
 
   // Манифест портала
   const man = JSON.parse(fs.readFileSync(path.join(root, 'app/.well-known/sso-portal.json'), 'utf8'));

@@ -16,7 +16,7 @@ final class HttpError extends \RuntimeException
 
 final class App
 {
-    public const VERSION = '4.4.1';
+    public const VERSION = '4.6.0';
     public static array $config = [];
     private static ?PDO $pdo = null;
     public static ?array $user = null;        // текущий пользователь (после Auth::current)
