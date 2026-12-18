@@ -73,9 +73,17 @@ sudo -u $OWNER XS_CONFIG="$BASE/config.php" "$PHP" "$BASE/server/bin/migrate.php
 build_site() { # api/index.php подключает сервер из $BASE/server; config.php ищется рядом с server/ — это $BASE/config.php
   rm -rf "$SITE.new"; cp -r "$SRC/app" "$SITE.new"; mkdir -p "$SITE.new/api"
   sed "s#__XS_SERVER_DIR__#$BASE/server#" "$SRC/server/public/api-stub.php" > "$SITE.new/api/index.php"
+  # Вход через TSOY ID: /sso/login.php, callback.php, backchannel.php, install.php
+  mkdir -p "$SITE.new/sso"
+  for n in login callback backchannel install; do sed "s#__XS_SERVER_DIR__#$BASE/server#" "$SRC/server/public/sso-stub.php" > "$SITE.new/sso/$n.php"; done
   # Служебные файлы панели и сертификатов (.well-known, .user.ini, .htaccess…) переносим из старого сайта.
+  # Каталог, который есть и в Студии (.well-known с манифестом портала), сливаем: чужие файлы в нём сохраняются.
   if [ -d "$SITE" ]; then
-    for f in "$SITE"/.[!.]*; do if [ -e "$f" ] && [ ! -e "$SITE.new/$(basename "$f")" ]; then cp -a "$f" "$SITE.new/"; fi; done
+    for f in "$SITE"/.[!.]*; do
+      [ -e "$f" ] || continue
+      if [ ! -e "$SITE.new/$(basename "$f")" ]; then cp -a "$f" "$SITE.new/"
+      elif [ -d "$f" ] && [ -d "$SITE.new/$(basename "$f")" ]; then cp -an "$f/." "$SITE.new/$(basename "$f")/"; fi
+    done
   fi
   return 0 # без служебных файлов цикл кончается «ложью», и set -e молча обрывал выкладку
 }

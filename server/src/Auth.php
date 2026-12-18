@@ -19,10 +19,10 @@ final class Auth
         if (App::$user) return App::$user;
         $token = $_COOKIE[self::COOKIE] ?? '';
         if (!is_string($token) || strlen($token) < 20 || strlen($token) > 100) return null;
-        $row = App::one('SELECT s.id sid, s.csrf, s.expires_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?', [hash('sha256', $token)]);
+        $row = App::one('SELECT s.id sid, s.csrf, s.expires_at, s.id_token sso_id_token, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?', [hash('sha256', $token)]);
         if (!$row || $row['expires_at'] < App::now() || $row['status'] !== 'active') return null;
-        App::$session = ['id' => $row['sid'], 'csrf' => $row['csrf']];
-        unset($row['sid'], $row['csrf'], $row['expires_at']);
+        App::$session = ['id' => $row['sid'], 'csrf' => $row['csrf'], 'id_token' => $row['sso_id_token']];
+        unset($row['sid'], $row['csrf'], $row['expires_at'], $row['sso_id_token']);
         return App::$user = $row;
     }
     public static function user(): array
@@ -39,7 +39,7 @@ final class Auth
     }
     public static function publicUser(?array $u): ?array
     {
-        return $u ? ['id' => (int)$u['id'], 'login' => $u['login'], 'name' => $u['name'], 'email' => $u['email'], 'role' => $u['role'], 'mustChangePassword' => !empty($u['must_change_password'])] : null;
+        return $u ? ['id' => (int)$u['id'], 'login' => $u['login'], 'name' => $u['name'], 'email' => $u['email'], 'role' => $u['role'], 'mustChangePassword' => !empty($u['must_change_password']), 'sso' => !empty($u['sso_sub'])] : null;
     }
 
     /* Временный пароль (выдал администратор): пока его не сменили, менять можно только сам пароль. */
@@ -64,13 +64,13 @@ final class Auth
         }
     }
 
-    private static function startSession(array $user): void
+    public static function startSession(array $user, ?string $ssoSid = null, ?string $idToken = null): void
     {
         $token = App::token(32);
         $csrf = App::token(32);
         $days = max(1, (int)App::$config['session_days']);
-        App::q('INSERT INTO sessions (id, user_id, csrf, created_at, expires_at, ip, user_agent) VALUES (?,?,?,?,?,?,?)',
-            [hash('sha256', $token), $user['id'], $csrf, App::now(), App::now($days * 86400), App::ip(), substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255)]);
+        App::q('INSERT INTO sessions (id, user_id, csrf, created_at, expires_at, ip, user_agent, sso_sid, id_token) VALUES (?,?,?,?,?,?,?,?,?)',
+            [hash('sha256', $token), $user['id'], $csrf, App::now(), App::now($days * 86400), App::ip(), substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255), $ssoSid, $idToken]);
         App::q('UPDATE users SET last_login_at = ? WHERE id = ?', [App::now(), $user['id']]);
         if (PHP_SAPI !== 'cli') setcookie(self::COOKIE, $token, ['expires' => time() + $days * 86400, 'path' => '/', 'secure' => (bool)App::$config['cookie_secure'], 'httponly' => true, 'samesite' => 'Lax']);
         $_COOKIE[self::COOKIE] = $token;
@@ -112,6 +112,7 @@ final class Auth
             'setupNeeded' => $users === 0,
             'setupAllowed' => $users === 0 && App::$config['setup_token'] !== '',
             'registration' => Settings::system('registration'),
+            'sso' => Sso::publicState(),
             'version' => App::VERSION,
         ];
     }
@@ -154,10 +155,15 @@ final class Auth
 
     public static function logout(): array
     {
-        if (self::current()) App::q('DELETE FROM sessions WHERE id = ?', [App::$session['id']]);
+        $sso = null;
+        if (self::current()) {
+            /* Вошёл через TSOY ID — после локального выхода провожаем к провайдеру: он спросит «только здесь или везде». */
+            $sso = Sso::logoutUrl(App::$session['id_token'] ?? null);
+            App::q('DELETE FROM sessions WHERE id = ?', [App::$session['id']]);
+        }
         if (PHP_SAPI !== 'cli') setcookie(self::COOKIE, '', ['expires' => time() - 3600, 'path' => '/', 'secure' => (bool)App::$config['cookie_secure'], 'httponly' => true, 'samesite' => 'Lax']);
         App::$user = null; App::$session = null; unset($_COOKIE[self::COOKIE]);
-        return ['ok' => true];
+        return ['ok' => true, 'ssoLogout' => $sso];
     }
 
     public static function register(): array

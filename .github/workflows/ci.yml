@@ -39,3 +39,4 @@ jobs:
           node-version: 22
       - run: for f in server/src/*.php server/bin/*.php server/public/*.php; do php -l "$f"; done
       - run: node tests/api.test.cjs
+      - run: node tests/sso.test.cjs

@@ -1,0 +1,13 @@
+{
+  "sso_portal": 1,
+  "name": "XSatsu Студия",
+  "roles": [
+    { "slug": "admin", "title": "Администратор" },
+    { "slug": "user", "title": "Пользователь" }
+  ],
+  "branding": {
+    "accent": "#023bb9",
+    "logo": "/img/logo-160.png",
+    "tagline": "Открытки, дипломы и пригласительные по списку"
+  }
+}

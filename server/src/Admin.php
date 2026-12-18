@@ -53,7 +53,7 @@ final class Admin
             'note' => $r['note'] ?? '', 'blockedReason' => $r['blocked_reason'] ?? null, 'blockedAt' => App::iso($r['blocked_at'] ?? null),
             'mustChangePassword' => !empty($r['must_change_password']), 'quotaMb' => isset($r['quota_mb']) ? (int)$r['quota_mb'] : null,
             'createdAt' => App::iso($r['created_at']), 'lastLoginAt' => App::iso($r['last_login_at']), 'projects' => (int)($r['projects'] ?? 0),
-            'used' => $usage['total'] ?? 0, 'limit' => $limit, 'sessions' => $sessions];
+            'used' => $usage['total'] ?? 0, 'limit' => $limit, 'sessions' => $sessions, 'sso' => !empty($r['sso_sub'])];
     }
     public static function users(): array
     {
@@ -134,7 +134,7 @@ final class Admin
             if ($self && $role !== 'admin') throw new HttpError(422, 'Нельзя снять права администратора с себя.');
             if ($role !== $target['role']) {
                 if ($role === 'user' && $target['role'] === 'admin' && $target['status'] === 'active' && self::activeAdmins() <= 1) throw new HttpError(422, 'Это последний администратор сайта.');
-                App::q('UPDATE users SET role = ? WHERE id = ?', [$role, $id]);
+                App::q('UPDATE users SET role = ?, role_source = \'local\' WHERE id = ?', [$role, $id]); // назначил администратор — вход через TSOY ID не перепишет
                 $changed['role'] = $role;
             }
         }
@@ -144,7 +144,7 @@ final class Admin
             if ($status !== $target['status']) {
                 if ($status === 'blocked' && $target['role'] === 'admin' && self::activeAdmins() <= 1) throw new HttpError(422, 'Это последний администратор сайта.');
                 $reason = $status === 'blocked' ? (App::str($b, 'reason', 190) ?: null) : null;
-                App::q('UPDATE users SET status = ?, blocked_reason = ?, blocked_at = ? WHERE id = ?', [$status, $reason, $status === 'blocked' ? App::now() : null, $id]);
+                App::q('UPDATE users SET status = ?, sso_blocked = 0, blocked_reason = ?, blocked_at = ? WHERE id = ?', [$status, $reason, $status === 'blocked' ? App::now() : null, $id]);
                 if ($status === 'blocked') App::q('DELETE FROM sessions WHERE user_id = ?', [$id]);
                 $changed['status'] = $status;
                 if ($reason) $changed['reason'] = $reason;
