@@ -62,7 +62,7 @@
     try { return await Api.call('GET', 'v1/auth/state'); }
     catch (e) { Api.available = false; return null; }
   };
-  Api.logout = async () => { await Api.call('POST', 'v1/auth/logout'); setState({...Api.state, user: null, csrf: null}); };
+  Api.logout = async () => { const out = await Api.call('POST', 'v1/auth/logout'); setState({...Api.state, user: null, csrf: null}); return out; };
 
   /* SHA-256 файла (hex). */
   Api.sha256 = async bytes => {

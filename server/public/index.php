@@ -5,14 +5,15 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use XSatsu\{App, Auth, Projects, Links, Assets, Settings, Admin, AdminAudit, AdminProjects, ServerStatus, SiteLibrary, Migrate, Forms, Fonts, RemoteImage, HttpError};
+use XSatsu\{App, Auth, Sso, Projects, Links, Assets, Settings, Admin, AdminAudit, AdminProjects, ServerStatus, SiteLibrary, Migrate, Forms, Fonts, RemoteImage, HttpError};
 
 App::route('GET', '/v1/health', function () {
     $db = false; $schema = null; $pending = null;
     try { App::db()->query('SELECT 1'); $db = true; $schema = Migrate::current(); $pending = count(Migrate::pending()); } catch (\Throwable) {}
     $dir = rtrim((string)App::$config['storage_dir'], '/');
     $storage = (is_dir($dir) || @mkdir($dir, 0750, true)) && is_writable($dir);
-    return ['ok' => $db && $storage && $pending === 0, 'version' => App::VERSION, 'db' => $db, 'schema' => $schema, 'pendingMigrations' => $pending, 'storage' => $storage, 'time' => App::iso(App::now())];
+    $sso = null; try { $sso = Sso::ready(); } catch (\Throwable) {}
+    return ['ok' => $db && $storage && $pending === 0, 'version' => App::VERSION, 'sso' => $sso, 'db' => $db, 'schema' => $schema, 'pendingMigrations' => $pending, 'storage' => $storage, 'time' => App::iso(App::now())];
 });
 App::route('GET', '/v1/auth/state', fn() => Auth::state());
 App::route('POST', '/v1/auth/setup', fn() => Auth::setup());
@@ -20,6 +21,13 @@ App::route('POST', '/v1/auth/login', fn() => Auth::login());
 App::route('POST', '/v1/auth/logout', fn() => Auth::logout());
 App::route('POST', '/v1/auth/register', fn() => Auth::register());
 App::route('PATCH', '/v1/auth/me', fn() => Auth::updateMe());
+// Вход через TSOY ID: в web-root это /sso/login.php, callback.php, backchannel.php, install.php (заглушки из sso-stub.php)
+App::route('GET', '/v1/sso/login', fn() => Sso::login());
+App::route('POST', '/v1/sso/login', fn() => Sso::login());
+App::route('GET', '/v1/sso/callback', fn() => Sso::callback());
+App::route('POST', '/v1/sso/backchannel', fn() => Sso::backchannel());
+App::route('GET', '/v1/sso/install', fn() => Sso::install());
+App::route('POST', '/v1/sso/install', fn() => Sso::install());
 
 App::route('GET', '/v1/projects', fn() => Projects::list());
 App::route('POST', '/v1/projects', fn() => Projects::create());

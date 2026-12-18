@@ -16,7 +16,7 @@ final class HttpError extends \RuntimeException
 
 final class App
 {
-    public const VERSION = '4.3.0';
+    public const VERSION = '4.4.0';
     public static array $config = [];
     private static ?PDO $pdo = null;
     public static ?array $user = null;        // текущий пользователь (после Auth::current)
@@ -32,12 +32,14 @@ final class App
             'env' => 'production', 'public_origin' => '', 'db' => ['dsn' => '', 'user' => '', 'password' => ''],
             'storage_dir' => dirname(__DIR__, 2) . '/storage', 'setup_token' => '', 'session_days' => 14, 'cookie_secure' => true,
             'max_asset_mb' => 50, 'max_doc_mb' => 16, 'revisions_keep' => 100, 'revision_every_minutes' => 10,
+            // Вход через TSOY ID: адрес провайдера. Реквизиты портала забирает /sso/install.php по ссылке установки.
+            'sso' => ['issuer' => 'https://id.tsoy.my', 'app_name' => 'TSOY ID'],
         ];
         $cfg = array_replace_recursive($defaults, $cfg);
         $env = [
             'XS_ENV' => ['env'], 'XS_PUBLIC_ORIGIN' => ['public_origin'], 'XS_DB_DSN' => ['db', 'dsn'], 'XS_DB_USER' => ['db', 'user'],
             'XS_DB_PASSWORD' => ['db', 'password'], 'XS_STORAGE_DIR' => ['storage_dir'], 'XS_SETUP_TOKEN' => ['setup_token'],
-            'XS_COOKIE_SECURE' => ['cookie_secure'],
+            'XS_COOKIE_SECURE' => ['cookie_secure'], 'XS_SSO_ISSUER' => ['sso', 'issuer'],
         ];
         foreach ($env as $name => $keys) {
             $v = getenv($name);

@@ -1,7 +1,7 @@
 /* XSatsu Студия · service worker: Студия открывается без сети после первого визита.
  * Страница — «сначала сеть» (свежая версия, без сети — из кэша); скрипты, стили, шрифты, картинки шаблонов —
- * «из кэша, обновляя в фоне». API (/api/) не кэшируется никогда. Новая версия — новое имя кэша. */
-const CACHE = 'xsatsu-v5.2';
+ * «из кэша, обновляя в фоне». API (/api/), вход через TSOY ID (/sso/) и манифест портала не кэшируются никогда. Новая версия — новое имя кэша. */
+const CACHE = 'xsatsu-v5.3';
 const SHELL = ['./', 'index.html', 'img/favicon-32.png', 'img/logo-160.webp', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => {
@@ -13,7 +13,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/') || url.pathname.includes('/sso/') || url.pathname.includes('/.well-known/')) return;
   if (req.mode === 'navigate') {
     // cache: 'no-cache' — страницу всегда сверяем с сервером, даже если хостинг разрешил браузеру её кэшировать.
     e.respondWith(fetch(new Request(req, {cache: 'no-cache'})).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); return res; })

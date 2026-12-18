@@ -6,7 +6,7 @@
 ## Как устроено на o.utmns.ru
 
 ```
-/home/tsoy/sites/o.utmns.ru/        web-root (nginx): содержимое app/ + api/index.php (3 строки, подключает сервер)
+/home/tsoy/sites/o.utmns.ru/        web-root (nginx): содержимое app/ + api/index.php и sso/*.php (по 3 строки, подключают сервер)
 /home/tsoy/xsatsu/config.php        настройки: пароль базы, код установки (не в git, права 640)
 /home/tsoy/xsatsu/server/           код сервера: src/, public/, migrations/, bin/
 /home/tsoy/xsatsu/storage/assets/   файлы проектов по SHA-256 (фоны, картинки, шрифты)
@@ -57,6 +57,25 @@ GRANT ALL PRIVILEGES ON xsatsu.* TO 'xsatsu'@'localhost';
 4. На главной «В этом браузере → Перенести все в аккаунт» — старые проекты из браузера переедут на сервер.
 
 Другой путь создать администратора: `XS_CONFIG=/home/tsoy/xsatsu/config.php php84 /home/tsoy/xsatsu/server/bin/create-admin.php <логин>`.
+
+## Вход через TSOY ID
+
+Студия — портал TSOY ID (`https://id.tsoy.my`, ключ `sso.issuer` в `config.php`; по умолчанию он и есть).
+Подключение — без правки файлов на сервере:
+
+1. В TSOY ID: «Порталы» → новый портал, адрес `https://o.utmns.ru`. Адреса по умолчанию подходят:
+   возврат `https://o.utmns.ru/sso/callback.php`, события `https://o.utmns.ru/sso/backchannel.php`,
+   после выхода `https://o.utmns.ru/`. Scope — `openid profile email roles`.
+2. В карточке портала — «Ссылка установки» (живёт полчаса) и открыть её: `https://o.utmns.ru/sso/install.php?ticket=…`.
+   Студия сама забирает реквизиты (секрет хранится в базе, таблица `sso_client`) и показывает «вход включён».
+3. «Войти как владелец»: TSOY ID узнаёт выдавшего ссылку, и Студия связывает его с существующей учётной записью
+   (тот же логин или почта), а не заводит новую.
+
+Дальше в окне входа первой стоит кнопка «Войти через TSOY ID»; вход по паролю остаётся. Администратор Студии —
+слово `admin` портала или уровень от 70 в TSOY ID. Заблокированные и удалённые в TSOY ID отключаются событием
+(данные и проекты остаются). Манифест портала (роли, цвет, логотип) — `/.well-known/sso-portal.json`.
+Переустановка — новая ссылка установки (секрет перевыпускается, старый принимается ещё сутки).
+Реквизиты можно задать и в `config.php`: `'sso' => ['issuer' => …, 'client_id' => …, 'client_secret' => …, 'redirect_uri' => …]`.
 
 ## Обслуживание
 

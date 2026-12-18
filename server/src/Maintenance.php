@@ -39,7 +39,7 @@ final class Maintenance
     /* Режим обслуживания: менять данные может только администратор (вход и выход работают). */
     public static function guard(string $method, string $path): void
     {
-        if ($method === 'GET' || $method === 'HEAD' || str_starts_with($path, '/v1/auth/')) return;
+        if ($method === 'GET' || $method === 'HEAD' || str_starts_with($path, '/v1/auth/') || str_starts_with($path, '/v1/sso/')) return;
         try { $on = (bool)Settings::system('maintenance'); } catch (\Throwable) { return; }
         if (!$on) return;
         $u = Auth::current();

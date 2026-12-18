@@ -42,13 +42,17 @@
     } else {
       html = `${field('Логин', 'login', 'text', '', 'autocomplete="username" required')}${field('Пароль', 'password', 'password', '', 'autocomplete="current-password" required')}`;
     }
-    body.innerHTML = `<form class="auth-form">${html}<p class="auth-error error-text" hidden></p>
+    /* Вход через TSOY ID — первым: один щелчок вместо логина и пароля. Пароль остаётся для тех, у кого нет аккаунта там. */
+    const sso = st.sso?.enabled && mode !== 'register' ? `<div class="auth-sso"><button type="button" class="btn primary auth-sso-btn" data-sso>${I('user', 16)}Войти через ${esc(st.sso.name || 'TSOY ID')}</button>
+      <span class="auth-or muted small">${mode === 'setup' ? 'или создайте администратора по коду установки' : 'или логином и паролем'}</span></div>` : '';
+    body.innerHTML = `<form class="auth-form">${sso}${html}<p class="auth-error error-text" hidden></p>
       <div class="dialog-actions">${mode === 'login' && reg !== 'closed' ? '<button type="button" class="link" data-mode="register">Регистрация' + (reg === 'invite' ? ' по приглашению' : '') + '</button>' : ''}${mode === 'register' ? '<button type="button" class="link" data-mode="login">У меня есть аккаунт</button>' : ''}
       <span class="spacer"></span>${locked ? '' : '<button type="button" class="btn" data-cancel>Работать без входа</button>'}${mode !== 'setup' || st.setupAllowed ? `<button class="btn primary">${mode === 'setup' ? 'Создать администратора' : mode === 'register' ? 'Зарегистрироваться' : 'Войти'}</button>` : ''}</div>
       ${mode === 'login' ? '<p class="muted small">Без входа проекты хранятся только в этом браузере. В аккаунте они доступны с любого компьютера, есть версии, корзина и совместная работа.</p>' : ''}</form>`;
     const form = body.querySelector('form');
     form.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => authDialog(b.dataset.mode, {locked, invite}); });
     form.querySelector('[data-cancel]')?.addEventListener('click', () => d.close());
+    form.querySelector('[data-sso]')?.addEventListener('click', UI.safe(async () => { await UI.flush?.(); ssoLogin(); }));
     form.onsubmit = async e => {
       e.preventDefault();
       const err = form.querySelector('.auth-error'); err.hidden = true;
@@ -71,6 +75,19 @@
     authDialog('register', {invite: code});
   }
 
+  /* Вход через TSOY ID: уходим на провайдера и возвращаемся сюда же (тот же экран и проект). */
+  function ssoLogin() {
+    location.href = 'sso/login.php?back=' + encodeURIComponent(location.pathname + location.hash);
+  }
+  /* Ошибку входа через провайдера сервер возвращает параметром sso_error — показываем и убираем из адреса. */
+  function ssoError() {
+    const q = new URLSearchParams(location.search), msg = q.get('sso_error');
+    if (msg === null) return;
+    q.delete('sso_error');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    UI.toast(msg || 'Вход не удался.', true);
+  }
+
   async function afterLogin() {
     await loadSettings();
     if (!S.doc && !UI.Admin?.isOpen()) await UI.Home.render();
@@ -79,8 +96,10 @@
   }
   async function logout() {
     await UI.flush?.();
-    await Api.logout();
+    const out = await Api.logout();
     XS.Store.remote.meta.clear();
+    /* Вошли через TSOY ID — провайдер спросит «выйти только здесь или везде» и вернёт на сайт. */
+    if (out?.ssoLogout) { location.href = out.ssoLogout; return; }
     if (S.doc && XS.Store.where(S.doc.id) !== 'local') await UI.goHome(); else if (!S.doc) await UI.Home.render();
     paint();
     UI.toast('Вы вышли из аккаунта.');
@@ -315,6 +334,7 @@
     UI.Settings.addTab({id: 'admin', title: 'Админка', visible: () => Api.user()?.role === 'admin', render: adminTab});
     const st = await Api.init();
     paint();
+    ssoError();
     if (!st) return;
     await loadSettings();
     paint();
@@ -323,5 +343,5 @@
     else if (!st.user && Api.state.system?.localMode === false && !/^#\/(link|form|invite)\//.test(location.hash)) authDialog('login', {locked: true});
   }
 
-  const Account = UI.Account = {init, authDialog, conflict, versions, share, openLink, openInvite, paint, paintNotice, saveUserSetting, userSettings: {}, user: () => Api.user()};
+  const Account = UI.Account = {init, authDialog, ssoLogin, conflict, versions, share, openLink, openInvite, paint, paintNotice, saveUserSetting, userSettings: {}, user: () => Api.user()};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -43,6 +43,7 @@
 | `tools/extract-legacy-presets.cjs` | Достаёт картинки и цитаты из base64-скриптов v25 в `app/presets/assets/`. |
 | `PROJECT_TREE.md` | Этот файл. |
 | `README.md` | Что это, как запустить и развернуть. |
+| `tests/sso.test.cjs` | Вход через TSOY ID без интернета: поддельный провайдер `tests/fake-idp.php` (свой ключ RS256), установка по ссылке, PKCE, подмены state/cookie/iss/nonce, связывание по почте и владельцу, права, события (подпись, logout, блокировка), выход. Та же тестовая база, что у api.test. |
 | `.github/workflows/ci.yml` | CI: на каждый PR — `node tests/core.test.cjs` (и проверки сервера, см. ниже). |
 | `docs/ui-spec.md` | **Спецификация интерфейса:** пользователи и задачи, экраны, раскладка редактора, правила выделения и групп, полная таблица горячих клавиш, контекстное меню, айдентика (знак, цвета, иконки). Меняете интерфейс — сверяйтесь и обновляйте. |
 
@@ -181,9 +182,11 @@ app/
 ```
 server/
 ├── public/index.php     единая точка входа: таблица маршрутов /v1/… (в web-root — заглушка api/index.php из public/api-stub.php)
+├── public/sso-stub.php  заглушки web-root sso/login.php, callback.php, backchannel.php, install.php → маршруты v1/sso/…
 ├── src/
 │   ├── bootstrap.php    автозагрузка классов XSatsu\*, чтение config.php
 │   ├── App.php          конфигурация (файл + переменные XS_*), PDO, помощники запросов, JSON-ответы, маршрутизатор, журнал (audit)
+│   ├── Sso.php          вход через TSOY ID (OIDC, код + PKCE, id_token RS256 по JWKS): установка по ссылке из карточки портала (реквизиты → таблица sso_client; issuer — только из config `sso.issuer`), поиск/создание пользователя по sub → подтверждённой почте → логину (владелец установки связывается со своей учётной записью), админ = слово `admin` или уровень ≥ 70 (снимается только выданное провайдером), события провайдера (logout по sid, blocked/deleted/revoked → блокировка без удаления данных, restored/granted, access.changed, user.updated), адрес выхода у провайдера
 │   ├── Auth.php         сессии (cookie HttpOnly + CSRF-токен, проверка Origin), вход с ограничением попыток, первый админ по коду установки, регистрация по приглашению, смена пароля
 │   ├── Projects.php     проекты: список (мои / доступные / корзина / все для админа), создание (сервер выдаёт id), сохранение с ревизией → 409 (`write` — общее для владельца и гостя; при смене автора правки обе версии попадают в историю), версии (раз в 10 мин и вручную, хранится 100; подпись гостя — `author_label`), корзина, доступ людям и ссылкой (`updateShare` — права/срок/подпись)
 │   ├── Links.php        гостевые ссылки без входа: токен 192 бита (в базе — SHA-256), заголовок `X-XS-Link`, права view/edit, срок, учёт открытий и правок, подпись гостя
@@ -206,10 +209,13 @@ server/
 ├── migrations/002_forms.sql  v4: project_forms, form_responses
 ├── migrations/003_guest_links.sql  гостевые ссылки: project_shares.label/opens/edits/last_used_at, project_revisions.author_label, projects.updated_by_label, rate_hits
 ├── migrations/005_site_library.sql  site_templates, site_template_assets, site_fonts
+├── migrations/006_sso.sql    вход через TSOY ID: users.sso_sub/role_source/sso_blocked, sessions.sso_sid/id_token, sso_states, sso_client
 ├── migrations/004_admin.sql  админка: users.note/quota_mb/must_change_password/blocked_reason/blocked_at, invites.max_uses/uses, индексы журнала, server_jobs
 ├── bin/                 migrate.php, create-admin.php, backup.php (mysqldump + файлы; отмечается в server_jobs), cleanup.php (= Maintenance::cleanup)
 └── config/config.example.php
 ```
+
+Вход через TSOY ID — адреса `/sso/login.php` (`?back=`), `/sso/callback.php`, `/sso/backchannel.php`, `/sso/install.php` (`?ticket=`); манифест портала — `app/.well-known/sso-portal.json`.
 
 API (`api/index.php?r=…`): `v1/health`, `v1/auth/{state,setup,login,logout,register,me}`, `v1/projects[/{id}[/restore|/revisions[/{rev}]|/shares[/{share}]]]`,
 `v1/link` (гость: заголовок `X-XS-Link`; GET — открыть, PUT — сохранить), `v1/links/{код}` (старые ссылки), PATCH `v1/projects/{id}/shares/{share}`, `v1/projects/{id}/forms[/{form}[/responses|/ack]]`, `v1/f/{код}` (анкета гостя: GET — вопросы, POST — ответ), `v1/assets/{missing|{sha}}`, `v1/fonts/google` (`&family=&weight=&italic=`), `v1/images/fetch` (`&url=`), `v1/templates[/{id}]` и `v1/fonts/site` (библиотека сайта, без входа), `v1/settings[/user|/system]`, `v1/admin/overview`, `v1/admin/users[/{id}[/reset-password|/sessions]]` (DELETE пользователя: `&projects=transfer&to=<id>` или `&projects=delete`), `v1/admin/invites[/{id}]`, `v1/admin/audit` (`&action=&actor=&type=&target=&q=&from=&to=&before=&limit=&format=csv`), `v1/admin/projects` (`&q=&scope=active|trash|all&owner=&sort=&limit=&offset=`), POST `v1/admin/projects/{id}/transfer`, POST `v1/admin/trash/empty`, `v1/admin/links` (`&kind=link|user|form&state=active|expired|all&q=`; PATCH/DELETE `v1/admin/links/{id}`, POST `v1/admin/links/purge-expired`), PATCH `v1/admin/forms/{id}`, `v1/admin/storage`, `v1/admin/templates[/{id}|/order]`, `v1/admin/fonts[/{id}]`, `v1/admin/server`, POST `v1/admin/maintenance/cleanup`, `v1/admin/stats`.
