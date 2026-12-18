@@ -465,9 +465,14 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 6px; font: 600 11px/1
 .link { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; }
 
 /* ---------- Аккаунт, списки проектов, версии, доступ ---------- */
-.account-btn { gap: 6px; max-width: 220px; }
-.account-btn .acc-name { overflow: hidden; text-overflow: ellipsis; }
-.account-btn.compact .acc-name { max-width: 110px; }
+/* 4.5.0: кнопка «Я» — аватар с инициалами; за ней тема, настройки, профиль, админка. */
+.me-btn { gap: 6px; }
+.me-btn.signed { width: 36px; padding: 0; border-radius: 50%; border-color: transparent; background: none; }
+.me-btn.compact.signed { width: 32px; }
+.me-ava { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.me-btn.compact .me-ava { width: 28px; height: 28px; font-size: 12px; }
+.me-btn.signed:hover .me-ava, .me-btn.signed:focus-visible .me-ava { box-shadow: 0 0 0 3px var(--accent-soft); }
+.account-menu button .muted.small { margin-left: auto; }
 .account-menu { position: fixed; right: 12px; top: 56px; z-index: 300; }
 .menu-head { display: flex; flex-direction: column; padding: 6px 10px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .scopes { display: flex; gap: 4px; flex-wrap: wrap; }

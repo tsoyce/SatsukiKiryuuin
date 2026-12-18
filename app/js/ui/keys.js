@@ -100,7 +100,6 @@
   function init() {
     document.addEventListener('keydown', onKey);
     $('keysClose').onclick = () => $('keysDialog').close();
-    $('keysBtn').onclick = help;
   }
   UI.Keys = {init, help, MAP};
 })(typeof window !== 'undefined' ? window : globalThis);

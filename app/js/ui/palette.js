@@ -50,7 +50,7 @@
       add('Навигация', t, () => { location.hash = '#/admin' + (id ? '/' + id : '') + (t.includes('новое') ? '/new' : ''); }, {icon: 'shield'});
     for (const p of XS.Presets.LIST) add('Создать', 'Новый проект: ' + p.title, async () => UI.create(await UI.busy('Создаём «' + p.title + '»…', p.make)), {icon: 'plus', hint: p.hint});
     add('Создать', 'Новый проект из PDF-шаблона', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf'; i.onchange = UI.safe(async () => { if (i.files[0]) await UI.create(await UI.busy('Открываем PDF…', () => XS.Presets.fromPdf(i.files[0]))); }); i.click(); }, {icon: 'pdf'});
-    add('Настройки', 'Настройки', () => document.querySelector('[data-open-settings]').click(), {icon: 'settings'});
+    add('Настройки', 'Настройки', () => UI.Settings.open(), {icon: 'settings'});
     for (const [v, l] of [['light', 'светлая'], ['dark', 'тёмная'], ['auto', 'как в системе']]) add('Настройки', 'Тема: ' + l, () => UI.Prefs.set({theme: v}), {icon: v === 'dark' ? 'moon' : 'sun'});
     add('Справка', 'Что нового в версии 4', () => UI.WhatsNew?.open(true), {icon: 'sparkle'});
     if (inEditor) add('Справка', 'Горячие клавиши', () => UI.Keys.help(), {keys: '? · F1', icon: 'keyboard'});

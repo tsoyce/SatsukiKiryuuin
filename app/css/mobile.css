@@ -9,7 +9,7 @@
   /* ---------- верхняя строка редактора ---------- */
   .editor { height: 100vh; height: 100dvh; min-height: 0; padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
   .topbar { flex-wrap: nowrap; gap: 4px; padding: 6px 8px; }
-  .topbar .spacer, .topbar .kind-select, .topbar [data-open-palette], #keysBtn, .topbar [data-open-settings], .topbar .account-btn, #printBtn { display: none !important; }
+  .topbar .spacer, .topbar .kind-select, .topbar [data-open-palette], .topbar .me-btn, #printBtn { display: none !important; }
   .title-block { flex: 1; min-width: 0; }
   .title-input { width: 100%; font-size: 15px; padding: 0 4px; }
   .home-btn [data-logo] svg { width: 26px; height: 26px; }
@@ -95,7 +95,7 @@
   .brand-name { font-size: 16px; white-space: nowrap; }
   .home-nav { gap: 4px; }
   .home-nav .btn { padding: 0 9px; }
-  .home-nav .palette-btn span, .home-nav .palette-btn kbd, .home-nav .lbl, .home-nav .account-btn span, #themeBtn, .home-nav [data-whats-new] { display: none; }
+  .home-nav .palette-btn span, .home-nav .palette-btn kbd, .home-nav .lbl, .home-nav .me-lbl { display: none; }
   .home-nav .btn { width: 36px; padding: 0; }
   .hero { margin-top: 14px; padding: 18px 16px; border-radius: 14px; }
   .hero h1 { font-size: 20px; }
@@ -119,12 +119,12 @@
 
 /* ---------- планшет и узкое окно: всё в одну строку ---------- */
 @media (min-width: 821px) and (max-width: 1180px) {
-  .topbar .kind-select, #keysBtn { display: none; }
+  .topbar .kind-select { display: none; }
   .topbar .spacer { display: none; }
   .title-block { flex: 1; min-width: 0; }
   .title-input { width: 100%; }
   .save-state { min-width: 0; }
-  .save-state span, #printBtn .lbl, .topbar .account-btn span { display: none; }
+  .save-state span, #printBtn .lbl { display: none; }
   .workspace { grid-template-columns: 232px 1fr 264px; }
   .stagebar { flex-wrap: nowrap; gap: 6px; }
   .stagebar .btn, .side-tabs .side { flex: none; }
