@@ -264,7 +264,7 @@ final class Sso
             }
             $done[] = (string)$event;
         }
-        if ($done) App::audit('sso.event', 'user', $u ? (string)$u['id'] : '', ['events' => $done]);
+        if ($done) App::audit('sso.event', 'user', $u ? (string)$u['id'] : '', ['events' => implode(', ', $done)]);
         self::plain(200, 'ok');
         return null;
     }
@@ -275,25 +275,12 @@ final class Sso
         header('Cache-Control: no-store');
         $issuer = self::issuer();
         $ticket = trim((string)($_GET['ticket'] ?? $_POST['ticket'] ?? ''));
-        if (preg_match('~[?&]ticket=([^&\s]+)~', $ticket, $m)) $ticket = rawurldecode($m[1]);
         $msg = [];
         $owner = null;
         if ($issuer === '') $msg[] = ['fail', 'Адрес провайдера входа не задан в config.php (sso.issuer).'];
         elseif ($ticket !== '') {
-            if (strlen($ticket) > 300) $ticket = '';
             try {
-                $res = self::http('POST', $issuer . '/portal/bootstrap', ['ticket' => $ticket]);
-                $d = json_decode($res['body'], true);
-                if ($res['code'] !== 200 || !is_array($d) || empty($d['ok'])) throw new \RuntimeException(is_array($d) && isset($d['error']) ? (string)$d['error'] : 'провайдер ответил ' . $res['code']);
-                if (rtrim((string)($d['issuer'] ?? ''), '/') !== $issuer) throw new \RuntimeException('провайдер назвал себя иначе, чем в config.php');
-                foreach (['client_id', 'client_secret', 'redirect_uri'] as $k) if (!is_string($d[$k] ?? null) || $d[$k] === '') throw new \RuntimeException('в ответе нет ' . $k);
-                $owner = is_array($d['owner'] ?? null) ? $d['owner'] : null;
-                App::q('REPLACE INTO sso_client (id, issuer, client_id, client_secret, redirect_uri, post_logout_uri, scopes, portal_name, app_name, owner_sub, owner_login, owner_email, installed_at) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)', [
-                    $issuer, $d['client_id'], $d['client_secret'], $d['redirect_uri'], (string)($d['post_logout_uri'] ?? ''),
-                    self::scopes((string)($d['scopes'] ?? '')), mb_substr((string)($d['portal']['name'] ?? ''), 0, 190), mb_substr((string)($d['app_name'] ?? ''), 0, 100),
-                    mb_substr((string)($owner['sub'] ?? ''), 0, 64), mb_substr((string)($owner['login'] ?? ''), 0, 190), mb_substr((string)($owner['email'] ?? ''), 0, 190), App::now()]);
-                self::$client = null;
-                App::audit('sso.install', 'site', '', ['client_id' => $d['client_id'], 'owner' => $owner['login'] ?? null]);
+                $owner = self::redeem($ticket);
                 $msg[] = ['ok', 'Реквизиты получены: вход через ' . self::appName() . ' включён.'];
             } catch (\Throwable $e) {
                 error_log('XSatsu SSO install: ' . $e->getMessage());
@@ -319,6 +306,37 @@ final class Sso
             . '<style>body{font:15px/1.55 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 20px;color:#111}.ok{color:#15803d}.fail{color:#b91c1c}input{width:100%;padding:9px;border:1px solid #ccd;border-radius:8px;font:inherit}.btn{display:inline-block;padding:8px 16px;border-radius:8px;background:#7a1f2b;color:#fff;text-decoration:none;border:0;font:inherit;cursor:pointer}</style></head>'
             . '<body><h1>Вход через ' . $app . '</h1>' . $body . '</body></html>';
         return null;
+    }
+
+    /** Обменять билет установки на реквизиты и сохранить их. Возвращает владельца установки (или null). Одна точка для
+     *  /sso/install.php и админки («Переустановить по ссылке»). */
+    public static function redeem(string $ticket): ?array
+    {
+        $issuer = self::issuer();
+        if ($issuer === '') throw new \RuntimeException('адрес провайдера не задан в config.php (sso.issuer)');
+        if (preg_match('~[?&]ticket=([^&\s]+)~', $ticket, $m)) $ticket = rawurldecode($m[1]);
+        if ($ticket === '' || strlen($ticket) > 300) throw new \RuntimeException('нет билета в ссылке');
+        $res = self::http('POST', $issuer . '/portal/bootstrap', ['ticket' => $ticket]);
+        $d = json_decode($res['body'], true);
+        if ($res['code'] !== 200 || !is_array($d) || empty($d['ok'])) throw new \RuntimeException(is_array($d) && isset($d['error']) ? (string)$d['error'] : 'провайдер ответил ' . $res['code']);
+        if (rtrim((string)($d['issuer'] ?? ''), '/') !== $issuer) throw new \RuntimeException('провайдер назвал себя иначе, чем в config.php');
+        foreach (['client_id', 'client_secret', 'redirect_uri'] as $k) if (!is_string($d[$k] ?? null) || $d[$k] === '') throw new \RuntimeException('в ответе нет ' . $k);
+        $owner = is_array($d['owner'] ?? null) ? $d['owner'] : null;
+        App::q('REPLACE INTO sso_client (id, issuer, client_id, client_secret, redirect_uri, post_logout_uri, scopes, portal_name, app_name, owner_sub, owner_login, owner_email, installed_at) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)', [
+            $issuer, $d['client_id'], $d['client_secret'], $d['redirect_uri'], (string)($d['post_logout_uri'] ?? ''),
+            self::scopes((string)($d['scopes'] ?? '')), mb_substr((string)($d['portal']['name'] ?? ''), 0, 190), mb_substr((string)($d['app_name'] ?? ''), 0, 100),
+            mb_substr((string)($owner['sub'] ?? ''), 0, 64), mb_substr((string)($owner['login'] ?? ''), 0, 190), mb_substr((string)($owner['email'] ?? ''), 0, 190), App::now()]);
+        self::reset();
+        App::audit('sso.install', 'site', '', ['client_id' => $d['client_id']]);
+        return $owner;
+    }
+    /** Сбросить запомненные реквизиты (после записи в sso_client). */
+    public static function reset(): void { self::$client = null; }
+    /** Реквизиты заданы в config.php (тогда установка по ссылке и смена секрета из админки их не меняют). */
+    public static function fromConfig(): bool
+    {
+        $cfg = (array)(App::$config['sso'] ?? []);
+        return ($cfg['client_id'] ?? '') !== '' && ($cfg['client_secret'] ?? '') !== '' && ($cfg['redirect_uri'] ?? '') !== '';
     }
 
     private static function scopes(string $s): string
@@ -384,8 +402,8 @@ final class Sso
     }
 
     /* ---------- HTTP и ответы ---------- */
-    /** @return array{code:int, body:string} */
-    private static function http(string $method, string $url, ?array $form = null): array
+    /** @return array{code:int, body:string, date:?string} */
+    public static function http(string $method, string $url, ?array $form = null, bool $follow = false): array
     {
         if (!preg_match('~^https?://~', $url)) throw new \RuntimeException('адрес провайдера');
         $body = $form !== null ? http_build_query($form) : null;
@@ -393,20 +411,24 @@ final class Sso
         if ($body !== null) $headers[] = 'Content-Type: application/x-www-form-urlencoded';
         if (function_exists('curl_init')) {
             $ch = curl_init($url);
-            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_FOLLOWLOCATION => false,
+            $date = null;
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_FOLLOWLOCATION => $follow,
+                CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$date) { if (stripos($line, 'Date:') === 0) $date = trim(substr($line, 5)); return strlen($line); },
                 CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS]);
             if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
             $out = curl_exec($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $err = curl_error($ch);
             if ($out === false) throw new \RuntimeException('провайдер недоступен: ' . $err);
-            return ['code' => $code, 'body' => (string)$out];
+            return ['code' => $code, 'body' => (string)$out, 'date' => $date];
         }
-        $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '', 'timeout' => 15, 'follow_location' => 0, 'ignore_errors' => true]]);
+        $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '', 'timeout' => 15, 'follow_location' => $follow ? 1 : 0, 'ignore_errors' => true]]);
         $out = @file_get_contents($url, false, $ctx);
         if ($out === false) throw new \RuntimeException('провайдер недоступен');
         $code = preg_match('~^HTTP/\S+\s+(\d+)~', (string)($http_response_header[0] ?? ''), $m) ? (int)$m[1] : 0;
-        return ['code' => $code, 'body' => $out];
+        $date = null;
+        foreach ($http_response_header ?? [] as $hl) if (stripos($hl, 'Date:') === 0) $date = trim(substr($hl, 5));
+        return ['code' => $code, 'body' => $out, 'date' => $date];
     }
 
     /** Ошибка входа: обратно в Студию, текст покажет она. */

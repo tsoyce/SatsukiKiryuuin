@@ -10,7 +10,8 @@ const env = {...process.env, XS_ENV: 'dev', XS_DB_DSN: process.env.XS_TEST_DSN |
   XS_SSO_ISSUER: IDP, FAKE_IDP_DIR: tmp, FAKE_RP: RP};
 execFileSync('php', ['-r', `$p=new PDO(getenv('XS_DB_DSN'),getenv('XS_DB_USER'),getenv('XS_DB_PASSWORD'));$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach($p->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $t)$p->exec("DROP TABLE \`$t\`");`], {env});
 execFileSync('php', [path.join(root, 'server/bin/migrate.php')], {env});
-const procs = [spawn('php', ['-S', '127.0.0.1:8099', '-t', path.join(root, 'app'), path.join(root, 'tools/dev-router.php')], {env, stdio: ['ignore', 'ignore', 'pipe']}),
+// Несколько обработчиков: проверка связи в админке обращается к самому сайту (манифест, приёмник событий)
+const procs = [spawn('php', ['-S', '127.0.0.1:8099', '-t', path.join(root, 'app'), path.join(root, 'tools/dev-router.php')], {env: {...env, PHP_CLI_SERVER_WORKERS: '4'}, stdio: ['ignore', 'ignore', 'pipe']}),
   spawn('php', ['-S', '127.0.0.1:8098', path.join(root, 'tests/fake-idp.php')], {env, stdio: ['ignore', 'ignore', 'pipe']})];
 let log = ''; procs.forEach(p => p.stderr.on('data', d => { log += d; }));
 
@@ -170,6 +171,28 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   // Вход по паролю — без адреса выхода у провайдера
   const local = new Browser(); ok(await local.api('POST', 'v1/auth/login', {login: 'admin', password: 'password1'}));
   assert.strictEqual(ok(await local.api('POST', 'v1/auth/logout')).ssoLogout, null);
+
+  // Админка → «Вход через TSOY ID»: состояние без значения секрета, проверка связи, новый секрет, переустановка, отключение
+  ok(await dup.api('GET', 'v1/admin/sso'), 403);
+  const adm = ok(await admin.api('GET', 'v1/admin/sso'));
+  assert.strictEqual(adm.enabled, true); assert.strictEqual(adm.source, 'install'); assert.strictEqual(adm.clientId, 'xsatsu-test');
+  assert.deepStrictEqual(adm.secret, {set: true, length: 6}); assert.ok(!JSON.stringify(adm).includes('s3cret'));
+  assert.strictEqual(adm.owner.login, 'admin'); assert.ok(adm.stats.linked >= 5);
+  const chk = ok(await admin.api('POST', 'v1/admin/sso/check')).rows;
+  const row = what => chk.find(x => x.what.startsWith(what)) || assert.fail('нет строки ' + what + ': ' + JSON.stringify(chk));
+  for (const w of ['Реквизиты', 'Секрет клиента', 'Провайдер принимает секрет', 'Провайдер знает адрес возврата', 'Discovery', 'Часы', 'Ключи подписи', 'Манифест', 'Приёмник событий'])
+    assert.strictEqual(row(w).state, 'ok', w + ': ' + JSON.stringify(row(w)));
+  ok(await admin.api('PUT', 'v1/admin/sso/secret', {secret: 'wrong-secret'}), 422);
+  await ssoLogin(new Browser(), {sub: 'u-after-wrong'}).then(r => assert.ok(!errorOf(r.location), 'неверный секрет не должен был сохраниться'));
+  assert.strictEqual(ok(await admin.api('PUT', 'v1/admin/sso/secret', {secret: 's3cret'})).secret.length, 6);
+  ok(await admin.api('POST', 'v1/admin/sso/install', {link: RP + '/sso/install.php?ticket=bad'}), 422);
+  ok(await admin.api('POST', 'v1/admin/sso/install', {link: RP + '/sso/install.php?ticket=good-ticket'}));
+  assert.strictEqual(ok(await admin.api('DELETE', 'v1/admin/sso')).enabled, false);
+  assert.strictEqual(ok(await anon.api('GET', 'v1/auth/state')).sso.enabled, false);
+  assert.strictEqual(row('Секрет').state, 'ok'); // прежний результат не тронут
+  assert.strictEqual(ok(await admin.api('POST', 'v1/admin/sso/check')).rows.find(x => x.what === 'Реквизиты портала').state, 'fail');
+  ok(await admin.api('POST', 'v1/admin/sso/install', {link: 'good-ticket'}));
+  assert.strictEqual(ok(await anon.api('GET', 'v1/auth/state')).sso.enabled, true);
 
   // Манифест портала
   const man = JSON.parse(fs.readFileSync(path.join(root, 'app/.well-known/sso-portal.json'), 'utf8'));
