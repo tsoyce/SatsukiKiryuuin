@@ -41,12 +41,19 @@ if ($path === '/jwks.json') {
         'scopes' => 'openid profile email roles', 'portal' => ['name' => 'XSatsu', 'slug' => 'xsatsu', 'base_url' => $rp],
         'owner' => ['sub' => 'owner-sub', 'login' => 'admin', 'email' => '', 'name' => 'Артём']]);
 } elseif ($path === '/token') {
+    if (($_POST['client_id'] ?? '') !== CLIENT_ID || ($_POST['client_secret'] ?? '') !== SECRET) { $json(['error' => 'invalid_client'], 401); return; }
     $code = json_decode($unb64((string)($_POST['code'] ?? '')), true);
-    if (!is_array($code) || ($_POST['client_id'] ?? '') !== CLIENT_ID || ($_POST['client_secret'] ?? '') !== SECRET) { $json(['error' => 'invalid_client'], 401); return; }
+    if (!is_array($code)) { $json(['error' => 'invalid_grant'], 400); return; }
     if (($_POST['redirect_uri'] ?? '') !== $rp . '/sso/callback.php') { $json(['error' => 'invalid_grant', 'error_description' => 'redirect_uri'], 400); return; }
     if ($b64(hash('sha256', (string)($_POST['code_verifier'] ?? ''), true)) !== ($code['challenge'] ?? '')) { $json(['error' => 'invalid_grant', 'error_description' => 'pkce'], 400); return; }
     $claims = $code['claims'] + ['iss' => $issuer, 'aud' => CLIENT_ID, 'iat' => time(), 'exp' => time() + 300];
     $json(['access_token' => 'at', 'token_type' => 'Bearer', 'expires_in' => 300, 'id_token' => $sign($claims)]);
+} elseif ($path === '/.well-known/openid-configuration') {
+    $json(['issuer' => $issuer, 'authorization_endpoint' => $issuer . '/authorize', 'token_endpoint' => $issuer . '/token', 'jwks_uri' => $issuer . '/jwks.json']);
+} elseif ($path === '/authorize') {
+    /* Только для проверки связи: знает ли провайдер адрес возврата. */
+    if (($_GET['client_id'] ?? '') === CLIENT_ID && ($_GET['redirect_uri'] ?? '') === $rp . '/sso/callback.php') { http_response_code(302); header('Location: ' . $issuer . '/login'); }
+    else $json(['error' => 'invalid_request'], 400);
 } elseif ($path === '/sign') {
     /* Только для теста: подписать событие (backchannel) этим ключом. */
     $claims = json_decode((string)file_get_contents('php://input'), true) + ['iss' => $issuer, 'aud' => CLIENT_ID, 'iat' => time(), 'exp' => time() + 120];

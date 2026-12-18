@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use XSatsu\{App, Auth, Sso, Projects, Links, Assets, Settings, Admin, AdminAudit, AdminProjects, ServerStatus, SiteLibrary, Migrate, Forms, Fonts, RemoteImage, HttpError};
+use XSatsu\{App, Auth, Sso, SsoAdmin, Projects, Links, Assets, Settings, Admin, AdminAudit, AdminProjects, ServerStatus, SiteLibrary, Migrate, Forms, Fonts, RemoteImage, HttpError};
 
 App::route('GET', '/v1/health', function () {
     $db = false; $schema = null; $pending = null;
@@ -104,6 +104,11 @@ App::route('DELETE', '/v1/admin/templates/{id}', fn($p) => SiteLibrary::deleteTe
 App::route('POST', '/v1/admin/fonts', fn() => SiteLibrary::addFont());
 App::route('DELETE', '/v1/admin/fonts/{id}', fn($p) => SiteLibrary::deleteFont($p));
 App::route('GET', '/v1/admin/server', fn() => ServerStatus::get());
+App::route('GET', '/v1/admin/sso', fn() => SsoAdmin::get());
+App::route('POST', '/v1/admin/sso/check', fn() => SsoAdmin::check());
+App::route('PUT', '/v1/admin/sso/secret', fn() => SsoAdmin::secret());
+App::route('POST', '/v1/admin/sso/install', fn() => SsoAdmin::install());
+App::route('DELETE', '/v1/admin/sso', fn() => SsoAdmin::disable());
 App::route('POST', '/v1/admin/maintenance/cleanup', fn() => ServerStatus::runCleanup());
 
 $route = $_GET['r'] ?? ($_SERVER['PATH_INFO'] ?? '');
