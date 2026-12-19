@@ -146,10 +146,11 @@ final class Auth
         $ok = $u && password_verify($password, $u['password_hash']);
         App::q('INSERT INTO login_attempts (ip, login, at, ok) VALUES (?,?,?,?)', [App::ip(), $login, App::now(), $ok ? 1 : 0]);
         if (!$ok) throw new HttpError(401, 'Неверный логин или пароль.');
+        if (!Sso::passwordAllowed($u)) throw new HttpError(403, 'Вход по паролю выключен: входите через ' . Sso::appName() . '.', ['ssoOnly' => true]);
         if ($u['status'] !== 'active') throw new HttpError(403, 'Учётная запись заблокирована' . (!empty($u['blocked_reason']) ? ': ' . $u['blocked_reason'] : '') . '. Обратитесь к администратору сайта.');
         if (password_needs_rehash($u['password_hash'], defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT)) App::q('UPDATE users SET password_hash = ? WHERE id = ?', [self::hash($password), $u['id']]);
         self::startSession($u);
-        App::audit('login', 'user', (string)$u['id']);
+        App::audit('login', 'user', (string)$u['id'], Sso::only() ? ['via' => 'password-fallback'] : []);
         return self::state();
     }
 
@@ -170,6 +171,7 @@ final class Auth
     {
         $mode = Settings::system('registration');
         $b = App::body();
+        if (Sso::only()) throw new HttpError(403, 'Регистрация — через ' . Sso::appName() . ': нажмите «Войти».', ['ssoOnly' => true]);
         if ($mode === 'closed') throw new HttpError(403, 'Регистрация закрыта. Попросите администратора создать учётную запись.');
         $invite = null;
         if ($mode === 'invite') {

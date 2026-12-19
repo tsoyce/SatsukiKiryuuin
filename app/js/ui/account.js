@@ -25,9 +25,22 @@
 
 
   /* ---------- вход / регистрация / установка ---------- */
-  function authDialog(mode = 'login', {locked = false, invite = ''} = {}) {
+  function authDialog(mode = 'login', {locked = false, invite = '', password = false} = {}) {
     const st = Api.state || {};
     if (st.setupNeeded) mode = 'setup';
+    /* v4.6: «Вход только через TSOY ID» — «Войти» и приглашение ведут сразу к провайдеру, без окна. На старте закрытого
+     * сайта окно остаётся (одна кнопка): авто-переход зациклился бы после ошибки или «Не сейчас» на стороне провайдера.
+     * Запасной вход паролем для администратора — по адресу #/login (password: true). */
+    if (st.sso?.only && st.sso.enabled && mode !== 'setup' && !password) {
+      if (!locked) { UI.flush?.().finally(ssoLogin); return; }
+      const {d, body, show} = dialog('authDialog', 'Вход в XSatsu Студию');
+      d.dataset.locked = '1';
+      body.innerHTML = `<div class="auth-sso"><button type="button" class="btn primary auth-sso-btn" data-sso>${I('user', 16)}Войти через ${esc(st.sso.name || 'TSOY ID')}</button>
+        <span class="muted small">Вход и регистрация на этом сайте — через ${esc(st.sso.name || 'TSOY ID')}.</span></div>`;
+      body.querySelector('[data-sso]').onclick = UI.safe(ssoLogin);
+      show();
+      return;
+    }
     const {d, body, show} = dialog('authDialog', mode === 'setup' ? 'Первый запуск: администратор' : mode === 'register' ? 'Регистрация' : 'Вход в XSatsu Студию');
     if (locked) d.dataset.locked = '1'; else delete d.dataset.locked;
     const reg = st.registration;
@@ -43,10 +56,11 @@
       html = `${field('Логин', 'login', 'text', '', 'autocomplete="username" required')}${field('Пароль', 'password', 'password', '', 'autocomplete="current-password" required')}`;
     }
     /* Вход через TSOY ID — первым: один щелчок вместо логина и пароля. Пароль остаётся для тех, у кого нет аккаунта там. */
-    const sso = st.sso?.enabled && mode !== 'register' ? `<div class="auth-sso"><button type="button" class="btn primary auth-sso-btn" data-sso>${I('user', 16)}Войти через ${esc(st.sso.name || 'TSOY ID')}</button>
+    const sso = st.sso?.enabled && mode !== 'register' && !(password && st.sso.only) ? `<div class="auth-sso"><button type="button" class="btn primary auth-sso-btn" data-sso>${I('user', 16)}Войти через ${esc(st.sso.name || 'TSOY ID')}</button>
       <span class="auth-or muted small">${mode === 'setup' ? 'или создайте администратора по коду установки' : 'или логином и паролем'}</span></div>` : '';
-    body.innerHTML = `<form class="auth-form">${sso}${html}<p class="auth-error error-text" hidden></p>
-      <div class="dialog-actions">${mode === 'login' && reg !== 'closed' ? '<button type="button" class="link" data-mode="register">Регистрация' + (reg === 'invite' ? ' по приглашению' : '') + '</button>' : ''}${mode === 'register' ? '<button type="button" class="link" data-mode="login">У меня есть аккаунт</button>' : ''}
+    const fallback = password && st.sso?.only ? `<p class="note">Запасной вход по паролю — для администраторов, когда ${esc(st.sso.name || 'TSOY ID')} недоступен. Остальные входят через ${esc(st.sso.name || 'TSOY ID')}.</p>` : '';
+    body.innerHTML = `<form class="auth-form">${fallback}${sso}${html}<p class="auth-error error-text" hidden></p>
+      <div class="dialog-actions">${mode === 'login' && reg !== 'closed' && !st.sso?.only ? '<button type="button" class="link" data-mode="register">Регистрация' + (reg === 'invite' ? ' по приглашению' : '') + '</button>' : ''}${mode === 'register' ? '<button type="button" class="link" data-mode="login">У меня есть аккаунт</button>' : ''}
       <span class="spacer"></span>${locked ? '' : '<button type="button" class="btn" data-cancel>Работать без входа</button>'}${mode !== 'setup' || st.setupAllowed ? `<button class="btn primary">${mode === 'setup' ? 'Создать администратора' : mode === 'register' ? 'Зарегистрироваться' : 'Войти'}</button>` : ''}</div>
       ${mode === 'login' ? '<p class="muted small">Без входа проекты хранятся только в этом браузере. В аккаунте они доступны с любого компьютера, есть версии, корзина и совместная работа.</p>' : ''}</form>`;
     const form = body.querySelector('form');
@@ -370,5 +384,5 @@
     else if (!st.user && Api.state.system?.localMode === false && !/^#\/(link|form|invite)\//.test(location.hash)) authDialog('login', {locked: true});
   }
 
-  const Account = UI.Account = {init, authDialog, ssoLogin, conflict, versions, share, openLink, openInvite, paint, paintNotice, saveUserSetting, userSettings: {}, user: () => Api.user()};
+  const Account = UI.Account = {init, authDialog, ssoLogin, passwordLogin: () => { history.replaceState(null, '', '#/'); authDialog('login', {password: true}); }, conflict, versions, share, openLink, openInvite, paint, paintNotice, saveUserSetting, userSettings: {}, user: () => Api.user()};
 })(typeof window !== 'undefined' ? window : globalThis);

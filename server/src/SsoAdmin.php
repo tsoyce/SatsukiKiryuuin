@@ -13,7 +13,7 @@ final class SsoAdmin
         $c = Sso::client();
         $since = App::now(-30 * 86400);
         $n = fn(string $sql, array $a = []) => (int)(App::one($sql, $a)['n'] ?? 0);
-        $events = App::all("SELECT at, action, target_id, detail FROM audit_log WHERE action IN ('sso.event','sso.install','sso.link','sso.role','sso.secret','sso.off') ORDER BY id DESC LIMIT 8");
+        $events = App::all("SELECT at, action, target_id, detail FROM audit_log WHERE action IN ('sso.event','sso.install','sso.link','sso.role','sso.secret','sso.off','sso.only') ORDER BY id DESC LIMIT 8");
         return [
             'issuer' => Sso::issuer(),
             'name' => Sso::appName(),
@@ -27,6 +27,9 @@ final class SsoAdmin
             'portalName' => $c['portal_name'] ?? null,
             'installedAt' => App::iso($c['installed_at'] ?? null),
             'owner' => $c && ($c['owner_login'] ?? '') !== '' ? ['login' => $c['owner_login'], 'email' => $c['owner_email']] : null,
+            'only' => Sso::only(),
+            'meLinked' => !empty(App::$user['sso_sub']),
+            'localLogin' => !empty(App::$config['sso']['local_login']),
             'secret' => $c ? ['set' => $c['client_secret'] !== '', 'length' => strlen((string)$c['client_secret'])] : null,
             'stats' => [
                 'linked' => $n('SELECT COUNT(*) n FROM users WHERE sso_sub IS NOT NULL'),
@@ -111,6 +114,21 @@ final class SsoAdmin
         try { Sso::redeem(App::str(App::body(), 'link', 1000, true)); }
         catch (HttpError $e) { throw $e; }
         catch (\Throwable $e) { throw new HttpError(422, 'Реквизиты забрать не удалось: ' . $e->getMessage()); }
+        return self::get();
+    }
+
+    /** Тумблер «Вход только через TSOY ID». Включить можно, только войдя через провайдера сами: так видно, что вход
+     *  работает и что у включающего есть дорога обратно. Запасной вход паролем у администраторов остаётся. */
+    public static function only(): array
+    {
+        $me = Auth::admin();
+        if (!Sso::ready()) throw new HttpError(409, 'Сначала установите вход через ' . Sso::appName() . '.');
+        if (Sso::fromConfig()) throw new HttpError(409, 'Реквизиты заданы в config.php — тумблер там же: sso.only.');
+        $on = (bool)(App::body()['on'] ?? false);
+        if ($on && empty($me['sso_sub'])) throw new HttpError(422, 'Сначала войдите в Студию через ' . Sso::appName() . ' сами — так видно, что вход работает.');
+        App::q('UPDATE sso_client SET sso_only = ? WHERE id = 1', [$on ? 1 : 0]);
+        Sso::reset();
+        App::audit('sso.only', 'site', '', ['on' => $on]);
         return self::get();
     }
 

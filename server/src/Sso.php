@@ -49,9 +49,24 @@ final class Sso
         return $c ?: null;
     }
     public static function ready(): bool { return self::client() !== null; }
+    /** v4.6: «Вход только через TSOY ID» — кнопка «Войти» ведёт сразу к провайдеру, пароль и регистрация выключены
+     *  (запасной вход по паролю остаётся администраторам — см. passwordAllowed). Без моста не действует. */
+    public static function only(): bool
+    {
+        $c = self::client();
+        if (!$c) return false;
+        return self::fromConfig() ? !empty(App::$config['sso']['only']) : !empty($c['sso_only']);
+    }
+    /** Можно ли этому пользователю войти паролем. При «только через TSOY ID» — администраторам (запасной вход на случай,
+     *  когда провайдер недоступен) или всем, если config.php разрешает (`sso.local_login`). */
+    public static function passwordAllowed(?array $user): bool
+    {
+        if (!self::only() || !empty(App::$config['sso']['local_login'])) return true;
+        return $user !== null && $user['role'] === 'admin';
+    }
     public static function publicState(): ?array
     {
-        return self::issuer() === '' ? null : ['enabled' => self::ready(), 'name' => self::appName()];
+        return self::issuer() === '' ? null : ['enabled' => self::ready(), 'name' => self::appName(), 'only' => self::only()];
     }
 
     /* ---------- старт входа ---------- */
@@ -322,7 +337,10 @@ final class Sso
         if (rtrim((string)($d['issuer'] ?? ''), '/') !== $issuer) throw new \RuntimeException('провайдер назвал себя иначе, чем в config.php');
         foreach (['client_id', 'client_secret', 'redirect_uri'] as $k) if (!is_string($d[$k] ?? null) || $d[$k] === '') throw new \RuntimeException('в ответе нет ' . $k);
         $owner = is_array($d['owner'] ?? null) ? $d['owner'] : null;
-        App::q('REPLACE INTO sso_client (id, issuer, client_id, client_secret, redirect_uri, post_logout_uri, scopes, portal_name, app_name, owner_sub, owner_login, owner_email, installed_at) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)', [
+        /* ON DUPLICATE, а не REPLACE: переустановка меняет реквизиты, но не тумблер «только через TSOY ID». */
+        App::q('INSERT INTO sso_client (id, issuer, client_id, client_secret, redirect_uri, post_logout_uri, scopes, portal_name, app_name, owner_sub, owner_login, owner_email, installed_at) VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)
+            ON DUPLICATE KEY UPDATE issuer = VALUES(issuer), client_id = VALUES(client_id), client_secret = VALUES(client_secret), redirect_uri = VALUES(redirect_uri), post_logout_uri = VALUES(post_logout_uri),
+              scopes = VALUES(scopes), portal_name = VALUES(portal_name), app_name = VALUES(app_name), owner_sub = VALUES(owner_sub), owner_login = VALUES(owner_login), owner_email = VALUES(owner_email), installed_at = VALUES(installed_at)', [
             $issuer, $d['client_id'], $d['client_secret'], $d['redirect_uri'], (string)($d['post_logout_uri'] ?? ''),
             self::scopes((string)($d['scopes'] ?? '')), mb_substr((string)($d['portal']['name'] ?? ''), 0, 190), mb_substr((string)($d['app_name'] ?? ''), 0, 100),
             mb_substr((string)($owner['sub'] ?? ''), 0, 64), mb_substr((string)($owner['login'] ?? ''), 0, 190), mb_substr((string)($owner['email'] ?? ''), 0, 190), App::now()]);

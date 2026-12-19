@@ -169,11 +169,11 @@
     'invite.create': 'Приглашение', 'invite.revoke': 'Приглашение отозвано', 'audit.export': 'Выгрузка журнала', 'maintenance.cleanup': 'Обслуживание',
     'link.revoke': 'Ссылка отозвана', 'link.update': 'Ссылка изменена', 'template.publish': 'Шаблон сайта', 'template.update': 'Шаблон изменён', 'template.delete': 'Шаблон удалён',
     'font.add': 'Шрифт сайта', 'font.delete': 'Шрифт сайта удалён',
-    'sso.install': 'TSOY ID: установка', 'sso.link': 'TSOY ID: связан аккаунт', 'sso.role': 'TSOY ID: права', 'sso.event': 'TSOY ID: событие', 'sso.secret': 'TSOY ID: новый секрет', 'sso.off': 'TSOY ID: отключён',
+    'sso.install': 'TSOY ID: установка', 'sso.link': 'TSOY ID: связан аккаунт', 'sso.role': 'TSOY ID: права', 'sso.event': 'TSOY ID: событие', 'sso.secret': 'TSOY ID: новый секрет', 'sso.off': 'TSOY ID: отключён', 'sso.only': 'TSOY ID: вход только через него',
   };
   const KEYS = {registration: 'регистрация', localMode: 'работа без входа', siteName: 'название', notice: 'объявление', trashDays: 'корзина', auditDays: 'журнал', defaultQuotaMb: 'квота по умолчанию', maintenance: 'режим обслуживания', maintenanceText: 'текст о работах',
     files: 'файлов', trash: 'корзина', sessions: 'сеансов', attempts: 'попыток входа', rate: 'отметок', links: 'ссылок', audit: 'журнал', note: 'заметка',
-    role: 'роль', status: 'статус', via: 'через', events: 'события', client_id: 'client_id', owner: 'владелец', name: 'имя', email: 'почта', quotaMb: 'квота', password: 'пароль', reason: 'причина', login: 'логин', title: 'название', permission: 'права', label: 'для кого', to: 'кому', projects: 'проектов', from: 'от', expired: 'истёкших', ended: 'сеансов', uses: 'мест', days: 'дней', rows: 'строк', by: 'гость'};
+    role: 'роль', status: 'статус', on: 'включено', via: 'через', events: 'события', client_id: 'client_id', owner: 'владелец', name: 'имя', email: 'почта', quotaMb: 'квота', password: 'пароль', reason: 'причина', login: 'логин', title: 'название', permission: 'права', label: 'для кого', to: 'кому', projects: 'проектов', from: 'от', expired: 'истёкших', ended: 'сеансов', uses: 'мест', days: 'дней', rows: 'строк', by: 'гость'};
   const VALUES = {sso: 'TSOY ID', admin: 'администратор', user: 'пользователь', blocked: 'заблокирован', active: 'активен', view: 'просмотр', edit: 'правка'};
   H.action = a => ACTIONS[a] || a;
   H.detail = d => {
