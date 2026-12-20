@@ -216,3 +216,5 @@ dialog[open] .dialog-head::after { animation: piping-in 600ms var(--ease-out, ea
  * Кнопка и облако рисуются сами (vendor/tsoy-group.js, shadow DOM), здесь только место. */
 .home-credit { display: flex; justify-content: center; margin: 32px 0 8px; }
 .home-nav tsoy-group { align-self: center; }
+/* Виджет 1.5.0 сам одевает кнопку в «Мундир» (кобальт днём, золото ночью); форма — как у соседних .btn. */
+.home-nav tsoy-group { --tsoy-group-size: 32px; --tsoy-group-radius: 6px; --tsoy-group-bg: var(--panel); --tsoy-group-border: var(--line-strong); }

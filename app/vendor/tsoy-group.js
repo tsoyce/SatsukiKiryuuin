@@ -1,5 +1,5 @@
 /* @ds-bundle: {"format":4,"namespace":"TSOY","components":[{"name":"GroupButton"},{"name":"Badge"},{"name":"Mark"}]} */
-/* TSOY group widget 1.4.0 · tsoy-group.js
+/* TSOY group widget 1.5.0 · tsoy-group.js
  * Один файл без зависимостей. Даёт три элемента:
  *   <tsoy-group here="tsoy-in"></tsoy-group>            кнопка группы: по наведению или нажатию открывает облако с проектами
  *   <tsoy-group look="created"></tsoy-group>            та же кнопка в виде плашки «Created by TSOY»
@@ -12,13 +12,17 @@
  * 1.3.0: список проектов, подписи и адреса настраиваются в одном месте — админка tsoy.in «Сайт → Группа TSOY».
  * Виджет берёт их с https://tsoy.in/group/config.json (или data-config у <script>) на каждой странице — ответ живёт
  * минуту в HTTP-кэше; последний полученный список лежит в localStorage и рисуется сразу, без сети — он же или встроенный.
- * 1.4.0: знак TSOY ID — «отпечаток» (кольца), синий→бирюза под облик сайта входа; фиолетовые пиксели не подходили (решение владельца 16.12). */
+ * 1.4.0: знак TSOY ID — «отпечаток» (кольца), синий→бирюза под облик сайта входа; фиолетовые пиксели не подходили (решение владельца 16.12).
+ * 1.5.0: кнопка группы одета под проект, на котором стоит (here): знак TA цветами проекта, свой акцент обводки и свечения,
+ *        у XSatsu — кобальт днём и золото ночью. Фиолетовая TA чужеродно смотрелась в шапках других сайтов (просьба владельца 20.12).
+ *        Форму кнопки сайт подгоняет под свои кнопки переменными CSS на элементе или предке:
+ *        --tsoy-group-size, --tsoy-group-radius, --tsoy-group-bg, --tsoy-group-border, --tsoy-group-accent. Облако не меняется. */
 (function () {
   'use strict';
   if (window.TSOY && window.TSOY.version) return;
   var SCRIPT = document.currentScript;
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   /* Форма TA (viewBox 417×260) — утверждена 11.12.2026, не меняется. Сервисы различаются цветом и фактурой. */
   var TA = 'M0 0h194v56H0zM69 66h56V260h-56zM231.1 0h55l-69 260h-56zM289.1 0h56l72 260h-56z';
   var PIX = (function () {
@@ -35,15 +39,19 @@
     return d;
   })();
 
+  /* ui — облик кнопки группы на сайте проекта: acc [день, ночь] — акцент обводки и свечения; mk [день, ночь] — цвета TA на кнопке
+   * (по умолчанию цвета знака). Кнопка всегда сплошная TA: при 14 px фактура, контур и эмблема не читаются. */
   var SERVICES = {
-    'tsoy':       { name: 'TSOY',       stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid' },
+    'tsoy':       { name: 'TSOY',       stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid', ui: { acc: ['#8b5cf6', '#a78bfa'] } },
     /* v1.0.1: TSOY.IN — ядро группы и носит основной знак (решение владельца 15.12). Линии остались в mark(…, {tex:'lines'}) для графики. */
-    'tsoy-in':    { name: 'TSOY.IN',    stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid' },
-      /* A504: TSOY ID — «отпечаток», синий→бирюза сайта входа (16.12). */
-  'tsoy-id':    { name: 'TSOY ID',    stops: ['#2f6bff', '#0d9bb5', '#10b39b'], tex: 'rings' },
-    'tsoy-cloud': { name: 'TSOY.CLOUD', stops: ['#3b6cff', '#3d8cf7', '#38bdf8'], tex: 'dots' },
-    'cv':         { name: 'CV',         stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'outline' },
-    'xsatsu':     { name: 'XSatsu',     stops: ['#0b1d5e', '#023bb9', '#2f6bff'], tex: 'emblem' }
+    'tsoy-in':    { name: 'TSOY.IN',    stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'solid', ui: { acc: ['#8b5cf6', '#a78bfa'] } },
+    /* A504: TSOY ID — «отпечаток», синий→бирюза сайта входа (16.12). */
+    'tsoy-id':    { name: 'TSOY ID',    stops: ['#2f6bff', '#0d9bb5', '#10b39b'], tex: 'rings', ui: { acc: ['#0d8fb0', '#2cc4c0'] } },
+    'tsoy-cloud': { name: 'TSOY.CLOUD', stops: ['#3b6cff', '#3d8cf7', '#38bdf8'], tex: 'dots', ui: { acc: ['#3b6cff', '#38bdf8'] } },
+    'cv':         { name: 'CV',         stops: ['#d45bb4', '#c13ad1', '#8f4fe8', '#3f7fdc'], tex: 'outline', ui: { acc: ['#8f4fe8', '#b78cff'] } },
+    /* «Мундир»: днём кобальт сайта, ночью золото погон — золото на белом не читается, кобальт теряется на тёмно-синем. */
+    'xsatsu':     { name: 'XSatsu',     stops: ['#0b1d5e', '#023bb9', '#2f6bff'], tex: 'emblem',
+                    ui: { acc: ['#023bb9', '#e7c27d'], mk: [['#0b1d5e', '#023bb9', '#2f6bff'], ['#f6dfa4', '#e7c27d', '#b8862f']] } }
   };
 
   var PROJECTS = [
@@ -113,17 +121,17 @@
   /* Знак сервиса строкой SVG. Фактура включается от 40 px по высоте: мельче линии и пиксели сливаются (решение 11.12). */
   function mark(service, height, opts) {
     var s = SERVICES[service] || SERVICES.tsoy;
-    var h = +height || 24, o = opts || {}, id = 'tg' + (++uid);
+    var h = +height || 24, o = opts || {}, id = 'tg' + (++uid), cls = o.cls ? ' class="' + o.cls + '"' : '';
     var tex = o.tex || ((o.solid || h < 40) && s.tex !== 'outline' && s.tex !== 'emblem' ? 'solid' : s.tex);
     var label = o.label === false ? ' aria-hidden="true"' : ' role="img" aria-label="' + esc(s.name) + '"';
     if (tex === 'emblem') {
       var C = 'M8.5 2.5h7l-2.4 8.4 8.4-2.4v7l-8.4-2.4 2.4 8.4h-7l2.4-8.4-8.4 2.4v-7l8.4 2.4z';
       return '<svg viewBox="0 0 24 24" width="' + h + '" height="' + h + '"' + label + '><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">' +
-        stops(s.stops) + '</linearGradient></defs><rect width="24" height="24" rx="5" fill="url(#' + id + ')"/>' +
+        stops(o.stops || s.stops) + '</linearGradient></defs><rect width="24" height="24" rx="5" fill="url(#' + id + ')"/>' +
         '<path d="' + C + '" fill="none" stroke="#e7c27d" stroke-width="1.3" stroke-linejoin="round" transform="translate(12 12) scale(.78) translate(-12 -12)"/></svg>';
     }
     var w = Math.round(h * 417 / 260 * 10) / 10;
-    var vb = '0 0 417 260', grad = '<linearGradient id="' + id + '" x1="0" y1="0" x2="417" y2="260" gradientUnits="userSpaceOnUse">' + stops(s.stops) + '</linearGradient>';
+    var vb = '0 0 417 260', grad = '<linearGradient id="' + id + '" x1="0" y1="0" x2="417" y2="260" gradientUnits="userSpaceOnUse">' + stops(o.stops || s.stops) + '</linearGradient>';
     var body, defs = grad;
     if (tex === 'pixels') body = '<path fill="url(#' + id + ')" d="' + PIX + '"/>';
     else if (tex === 'outline') { vb = '-9 -9 435 278'; w = Math.round(h * 435 / 278 * 10) / 10; body = '<path fill="none" stroke="url(#' + id + ')" stroke-width="14" stroke-linejoin="miter" d="' + TA + '"/>'; }
@@ -135,7 +143,18 @@
       defs += '<mask id="' + id + 'm" maskUnits="userSpaceOnUse" x="0" y="0" width="417" height="260">' + m + '</mask>';
       body = '<path fill="url(#' + id + ')" mask="url(#' + id + 'm)" d="' + TA + '"/>';
     } else body = '<path fill="url(#' + id + ')" d="' + TA + '"/>';
-    return '<svg viewBox="' + vb + '" width="' + w + '" height="' + h + '"' + label + '><defs>' + defs + '</defs>' + body + '</svg>';
+    return '<svg' + cls + ' viewBox="' + vb + '" width="' + w + '" height="' + h + '"' + label + '><defs>' + defs + '</defs>' + body + '</svg>';
+  }
+  /* 1.5.0: облик кнопки по проекту here. here — id проекта из настройки группы, знак берётся у проекта (p.mark). */
+  function skin(here) {
+    var p = PROJECTS.filter(function (x) { return x.id === here; })[0];
+    var key = (p && p.mark) || here, s = SERVICES[key] || SERVICES.tsoy, ui = s.ui || SERVICES.tsoy.ui;
+    var mk = ui.mk || [s.stops, s.stops];
+    return { acc: ui.acc, css: ':host{--acc:' + ui.acc[0] + '}:host([data-dark]){--acc:' + ui.acc[1] + '}', mark: function (h) {
+      /* разные цвета днём и ночью — два знака, тема переключает их без перерисовки */
+      if (mk[0] === mk[1]) return mark(key, h, { label: false, tex: 'solid', stops: mk[0] });
+      return mark(key, h, { label: false, tex: 'solid', stops: mk[0], cls: 'lt' }) + mark(key, h, { label: false, tex: 'solid', stops: mk[1], cls: 'dk' });
+    } };
   }
   function stops(list) {
     return list.map(function (c, i) { return '<stop offset="' + (list.length === 1 ? 0 : i / (list.length - 1)) + '" stop-color="' + c + '"/>'; }).join('');
@@ -170,22 +189,25 @@
   }
 
   var BASE = ':host{all:initial;display:inline-block;vertical-align:middle;font-family:var(--tsoy-font,Onest,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);' +
-    '--ink:#14121f;--muted:#5d5a70;--line:rgba(20,18,31,.12);--chip:rgba(255,255,255,.72);--glass:rgba(255,255,255,.78);--hover:rgba(20,18,31,.05);--ring:#8b5cf6}' +
-    ':host([data-dark]){--ink:#f2f0fa;--muted:#a7a3bd;--line:rgba(255,255,255,.14);--chip:rgba(24,22,36,.6);--glass:rgba(22,20,34,.74);--hover:rgba(255,255,255,.07);--ring:#a78bfa}' +
-    'svg{display:block;flex:none}a,button{font:inherit;color:inherit}' +
-    '.chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink);' +
+    '--ink:#14121f;--muted:#5d5a70;--line:rgba(20,18,31,.12);--chip:rgba(255,255,255,.72);--glass:rgba(255,255,255,.78);--hover:rgba(20,18,31,.05);--acc:#8b5cf6;' +
+    '--a:var(--tsoy-group-accent,var(--acc));--ring:var(--a)}' +
+    ':host([data-dark]){--ink:#f2f0fa;--muted:#a7a3bd;--line:rgba(255,255,255,.14);--chip:rgba(22,22,34,.6);--glass:rgba(22,20,34,.74);--hover:rgba(255,255,255,.07);--acc:#a78bfa}' +
+    'svg{display:block;flex:none}a,button{font:inherit;color:inherit}:host([data-dark]) svg.lt,:host(:not([data-dark])) svg.dk{display:none}' +
+    /* 1.5.0: обводка и фон кнопки с оттенком проекта, форму сайт задаёт переменными --tsoy-group-* */
+    '.chip{display:inline-flex;align-items:center;gap:8px;height:var(--tsoy-group-size,32px);padding:0 12px 0 10px;border-radius:var(--tsoy-group-radius,999px);' +
+    'border:1px solid var(--tsoy-group-border,color-mix(in srgb,var(--a) 22%,var(--line)));background:var(--tsoy-group-bg,color-mix(in srgb,var(--a) 6%,var(--chip)));color:var(--ink);' +
     'font-size:13px;line-height:1;text-decoration:none;cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);' +
     'transition:border-color .2s,box-shadow .2s,transform .2s;white-space:nowrap;position:relative}' +
-    '.chip:hover,.chip[aria-expanded=true]{border-color:transparent;box-shadow:0 0 0 1px rgba(139,92,246,.55),0 6px 20px -8px rgba(139,92,246,.55)}' +
+    '.chip:hover,.chip[aria-expanded=true]{border-color:transparent;box-shadow:0 0 0 1px color-mix(in srgb,var(--a) 60%,transparent),0 6px 20px -8px color-mix(in srgb,var(--a) 65%,transparent)}' +
     '.chip:active{transform:scale(.97)}.chip:focus-visible{outline:2px solid var(--ring);outline-offset:2px}' +
     '.chip .pre{color:var(--muted)}.chip b{font-weight:700;letter-spacing:.01em}' +
     '.chip svg{transition:transform .35s cubic-bezier(.3,1.6,.5,1)}.chip:hover svg,.chip[aria-expanded=true] svg{transform:rotate(-6deg) scale(1.08)}' +
-    '.icon{width:36px;height:36px;padding:0;justify-content:center}' +
+    '.icon{width:var(--tsoy-group-size,36px);height:var(--tsoy-group-size,36px);padding:0;justify-content:center}' +
     /* 1.2.0: look="logo" — логотип сайта остаётся своим (slot) и наследует стили страницы */
     ':host([look=logo]){all:unset;display:inline-flex;align-items:center;gap:2px;position:relative}' +
     '.anchor{display:inline-flex;align-items:center;gap:2px}' +
     '.more{display:grid;place-items:center;width:22px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;transition:color .2s,background .2s}' +
-    '.more:hover,.more[aria-expanded=true]{color:var(--ink);background:var(--hover)}.more:focus-visible{outline:2px solid var(--ring);outline-offset:1px}' +
+    '.more:hover,.more[aria-expanded=true]{color:var(--a);background:color-mix(in srgb,var(--a) 10%,transparent)}.more:focus-visible{outline:2px solid var(--ring);outline-offset:1px}' +
     '.more svg{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}.more[aria-expanded=true] svg{transform:rotate(180deg)}' +
     '@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}';
 
@@ -237,8 +259,9 @@
   Group.prototype.render = function () {
     var self = this, t = T[lang(this)], look = this.getAttribute('look') || 'button', here = this.getAttribute('here') || '';
     var cid = 'tsoy-cloud-' + (++uid);
-    var inner = look === 'created' ? '<span class="pre">' + t.created + '</span>' + mark('tsoy', 12, { label: false }) + '<b>TSOY</b>'
-      : look === 'icon' ? mark('tsoy', 14, { label: false }) : mark('tsoy', 13, { label: false }) + '<b>TSOY</b>';
+    var sk = skin(here);
+    var inner = look === 'created' ? '<span class="pre">' + t.created + '</span>' + sk.mark(12) + '<b>TSOY</b>'
+      : look === 'icon' ? sk.mark(14) : sk.mark(13) + '<b>TSOY</b>';
     var name = (this.getAttribute('name') || '').trim();
     var tiles = PROJECTS.map(function (p, i) {
       var mk = p.mark || p.id, s = SERVICES[mk] || SERVICES.tsoy, cur = p.id === here;
@@ -253,7 +276,7 @@
         '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>'
       : '<button class="chip chip-btn' + (look === 'icon' ? ' icon' : '') + '" type="button" part="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="' + cid + '"' +
         (look === 'icon' ? ' aria-label="' + t.open + '"' : '') + '>' + inner + '</button>';
-    this._root.innerHTML = '<style>' + BASE + CLOUD + '</style>' + trigger +
+    this._root.innerHTML = '<style>' + BASE + sk.css + CLOUD + '</style>' + trigger +
       '<div class="cloud" id="' + cid + '" part="cloud" role="dialog" aria-label="' + esc(t.group) + '"' + ('popover' in HTMLElement.prototype ? ' popover="manual"' : '') + '>' +
       '<div class="card"><i class="orb o1"></i><i class="orb o2"></i>' +
       '<div class="head">' + mark('tsoy', 26, { label: false }) + '<div><h2>' + esc(greeting(t) + (name ? ', ' + name : '')) + '</h2><p>' + esc(t.group) + '</p></div>' +
@@ -339,7 +362,7 @@
   Badge.prototype.render = function () {
     var root = this.shadowRoot || this.attachShadow({ mode: 'open' });
     var k = BADGES[this.getAttribute('kind')] || BADGES['powered-id'], t = T[lang(this)], s = SERVICES[k.svc];
-    root.innerHTML = '<style>' + BASE + '</style><a class="chip" part="badge" href="' + esc(this.getAttribute('href') || k.url()) + '">' +
+    root.innerHTML = '<style>' + BASE + skin(k.svc).css + '</style><a class="chip" part="badge" href="' + esc(this.getAttribute('href') || k.url()) + '">' +
       '<span class="pre">' + t[k.key] + '</span>' + mark(k.svc, 12, { label: false }) + '<b>' + esc(s.name) + '</b></a>';
   };
 
@@ -392,7 +415,7 @@
     };
   }
   window.TSOY = {
-    version: VERSION, services: SERVICES, projects: PROJECTS, mark: mark, config: CONFIG_URL, applyConfig: applyConfig,
+    version: VERSION, services: SERVICES, skin: skin, projects: PROJECTS, mark: mark, config: CONFIG_URL, applyConfig: applyConfig,
     mount: mountSlots, GroupButton: make('tsoy-group'), Badge: make('tsoy-badge'), Mark: make('tsoy-mark')
   };
 })();
