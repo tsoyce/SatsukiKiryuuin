@@ -218,3 +218,5 @@ dialog[open] .dialog-head::after { animation: piping-in 600ms var(--ease-out, ea
 .home-nav tsoy-group { align-self: center; }
 /* Виджет 1.5.0 сам одевает кнопку в «Мундир» (кобальт днём, золото ночью); форма — как у соседних .btn. */
 .home-nav tsoy-group { --tsoy-group-size: 32px; --tsoy-group-radius: 6px; --tsoy-group-bg: var(--panel); --tsoy-group-border: var(--line-strong); }
+/* 1.5.0: облако — шрифтом и скруглениями Студии, а не своими Onest и 24 px. */
+tsoy-group { --tsoy-font: system-ui, -apple-system, "Segoe UI", Roboto, "PT Sans", sans-serif; --tsoy-group-cloud-radius: 12px; }

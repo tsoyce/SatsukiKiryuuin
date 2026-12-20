@@ -11,7 +11,7 @@
 | `fflate.min.js` | fflate 0.8.2 | MIT | Сжатый ZIP при выгрузке (по частям), чтение XLSX/ODS |
 | `petrovich.min.js` | petrovich 0.2.1 | MIT | Склонение ФИО по падежам: `{ФИО:дат}`, `{ФИО:род}` |
 | `qrcode.js` | qrcode-generator 1.4.4 | MIT | Матрица QR-кода для элемента «QR» (рисуется вектором) |
-| `tsoy-group.js` | виджет группы TSOY 1.5.0 (свой) | — | Кнопка группы и плашка «Created by TSOY» на главной. Список проектов берёт с tsoy.in/group/config.json (правится в админке tsoy.in), файл — копия tsoy.in/group/tsoy-group.js |
+| `tsoy-group.js` | виджет группы TSOY 1.5.1 (свой; свежую версию сам берёт с tsoy.in, эта копия — запасная) | — | Кнопка группы и плашка «Created by TSOY» на главной. Список проектов берёт с tsoy.in/group/config.json (правится в админке tsoy.in), файл — копия tsoy.in/group/tsoy-group.js |
 
 XLSX/ODS читаются своим кодом (`js/core/importers.js`) поверх fflate: SheetJS не взят, потому что
 версия в npm (0.18.5) устарела и содержит известную уязвимость, а новая не публикуется в npm.
