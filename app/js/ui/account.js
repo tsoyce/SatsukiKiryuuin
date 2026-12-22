@@ -95,11 +95,12 @@
   }
   /* Ошибку входа через провайдера сервер возвращает параметром sso_error — показываем и убираем из адреса. */
   function ssoError() {
-    const q = new URLSearchParams(location.search), msg = q.get('sso_error');
-    if (msg === null) return;
-    q.delete('sso_error');
+    const q = new URLSearchParams(location.search), msg = q.get('sso_error'), linked = q.has('sso_linked');
+    if (msg === null && !linked) return;
+    q.delete('sso_error'); q.delete('sso_linked');
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-    UI.toast(msg || 'Вход не удался.', true);
+    if (linked && msg === null) UI.toast('Ваша учётная запись теперь связана с ' + (XS.Api.state?.sso?.name || 'TSOY ID') + '. Входите через него: прежний пароль больше не подходит.');
+    else UI.toast(msg || 'Вход не удался.', true);
   }
 
   async function afterLogin() {

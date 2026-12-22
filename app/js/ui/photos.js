@@ -85,8 +85,8 @@
     const text = cols.filter(c => c.type !== 'image'), imgs = cols.filter(c => c.type === 'image');
     const fio = text.find(c => XS.ImportMap?.group(c.name) === 'fio') || text.find(c => XS.ImportMap?.columnKind(S.doc.data.rows.slice(0, 50).map(r => r.cells[c.id])) === 'fio') || text[0];
     const keySel = dlg.querySelector('[data-key]'), colSel = dlg.querySelector('[data-col]');
-    keySel.innerHTML = text.map(c => `<option value="${c.id}" ${c === fio ? 'selected' : ''}>${XS.esc(c.name)}</option>`).join('');
-    colSel.innerHTML = imgs.map(c => `<option value="${c.id}">${XS.esc(c.name)}</option>`).join('') + '<option value="">новый столбец «Фото»</option>';
+    keySel.innerHTML = text.map(c => `<option value="${XS.esc(c.id)}" ${c === fio ? 'selected' : ''}>${XS.esc(c.name)}</option>`).join('');
+    colSel.innerHTML = imgs.map(c => `<option value="${XS.esc(c.id)}">${XS.esc(c.name)}</option>`).join('') + '<option value="">новый столбец «Фото»</option>';
     // столбец, на который уже ссылается картинка макета, — в приоритете
     const used = S.doc.sides.flatMap(s => s.elements).filter(e => e.type === 'image' && /^\{.+\}$/.test(e.src)).map(e => XS.Model.columnByName(S.doc, e.src.slice(1, -1))).find(c => c && c.type === 'image');
     if (used) colSel.value = used.id;
@@ -156,7 +156,7 @@
         : it.index < 0 ? `<span class="ph-bad">${it.conflict ? 'на эту запись уже есть фото точнее' : 'запись не найдена — выберите'}</span>`
         : `<span class="muted small">${HOW[it.manual ? 'manual' : it.how] || ''}${has ? (over ? ' · заменит прежнее' : ' · у записи уже есть фото — пропустим') : ''}</span>`;
       return `<div class="ph-item${it.index < 0 || it.error ? ' off' : ''}">
-        ${it.asset ? `<img src="${it.asset.data}" alt="" loading="lazy">` : '<div class="ph-noimg">—</div>'}
+        ${it.asset ? `<img src="${XS.esc(it.asset.data)}" alt="" loading="lazy">` : '<div class="ph-noimg">—</div>'}
         <div class="ph-meta"><b title="${XS.esc(it.name)}">${XS.esc(it.name)}</b>${status}</div>
         ${it.asset ? `<select data-i="${n}">${rowOptions(it.index)}</select>` : ''}
       </div>`;

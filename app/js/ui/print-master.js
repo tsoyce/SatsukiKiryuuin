@@ -107,8 +107,8 @@
         <p class="muted small">Поправки берутся из профиля принтера (вкладка «Принтеры») и складываются со сдвигами в окне выгрузки.</p></div>
       <div class="ex-block"><b>Тираж</b>
         <div class="f"><span>Листы</span><input type="text" name="sheetRange" value="${esc(o.sheetRange)}" placeholder="все${job ? ' (1–' + job.sheets + ')' : ''}"></div>
-        <div class="f"><span>Повторить набор</span><div class="row"><input type="number" name="repeat" min="1" max="100" value="${o.repeat}"> <span class="muted small">раз</span></div></div>
-        <div class="f"><span>Пакет</span><div class="row"><input type="number" name="batch" min="1" max="1000" value="${o.batch}"> <span class="muted small">листов в одном PDF</span></div></div>
+        <div class="f"><span>Повторить набор</span><div class="row"><input type="number" name="repeat" min="1" max="100" value="${esc(o.repeat)}"> <span class="muted small">раз</span></div></div>
+        <div class="f"><span>Пакет</span><div class="row"><input type="number" name="batch" min="1" max="1000" value="${esc(o.batch)}"> <span class="muted small">листов в одном PDF</span></div></div>
         ${twoSided ? `<div class="f"><span>Стороны</span><select name="sides"><option value="all">обе</option><option value="front">только лицевая</option><option value="back">только оборот</option></select></div>` : ''}
         <p class="note">${summary}</p>
         <p class="muted small">Бумага, поля и раскладка — в окне «Выгрузка → Листы для печати». В окне печати браузера выберите масштаб 100% и ${job?.mode === 'duplex' ? 'двустороннюю печать' : 'одностороннюю печать'}, 1 экземпляр: весь тираж уже в PDF.</p>

@@ -163,11 +163,12 @@ final class AdminProjects
         $big = App::all('SELECT p.id, p.title, p.size_bytes, p.deleted_at, o.login owner, (SELECT COALESCE(SUM(a.bytes),0) FROM project_assets pa JOIN assets a ON a.sha256 = pa.sha256 WHERE pa.project_id = p.id) files
             FROM projects p JOIN users o ON o.id = p.owner_id ORDER BY p.size_bytes + files DESC LIMIT 15');
         $files = App::all('SELECT a.sha256, a.mime, a.bytes, a.created_at, (SELECT COUNT(*) FROM project_assets pa WHERE pa.sha256 = a.sha256) uses,
-            (SELECT p.title FROM project_assets pa JOIN projects p ON p.id = pa.project_id WHERE pa.sha256 = a.sha256 LIMIT 1) project
+            (SELECT p.title FROM project_assets pa JOIN projects p ON p.id = pa.project_id WHERE pa.sha256 = a.sha256 LIMIT 1) project,
+            (SELECT p.title FROM project_revision_assets ra JOIN projects p ON p.id = ra.project_id WHERE ra.sha256 = a.sha256 LIMIT 1) version_of
             FROM assets a ORDER BY a.bytes DESC LIMIT 15');
         $types = App::all("SELECT CASE WHEN mime LIKE 'image/%' THEN 'image' WHEN mime = 'application/pdf' THEN 'pdf' WHEN mime LIKE 'font/%' THEN 'font' ELSE 'other' END t, COUNT(*) n, COALESCE(SUM(bytes),0) b FROM assets GROUP BY t ORDER BY b DESC");
         $rev = App::one('SELECT COUNT(*) n, COALESCE(SUM(LENGTH(doc_gz)),0) b FROM project_revisions');
-        $orph = App::one('SELECT COUNT(*) n, COALESCE(SUM(a.bytes),0) b FROM assets a LEFT JOIN project_assets pa ON pa.sha256 = a.sha256 WHERE pa.sha256 IS NULL AND NOT EXISTS (SELECT 1 FROM site_template_assets sa WHERE sa.sha256 = a.sha256) AND NOT EXISTS (SELECT 1 FROM site_fonts sf WHERE sf.sha256 = a.sha256)');
+        $orph = App::one('SELECT COUNT(*) n, COALESCE(SUM(a.bytes),0) b FROM assets a WHERE ' . Assets::UNUSED);
         $trash = App::one('SELECT COUNT(*) n, COALESCE(SUM(size_bytes),0) b FROM projects WHERE deleted_at IS NOT NULL');
         return [
             'users' => $byUser, 'defaultQuotaMb' => (int)Settings::system('defaultQuotaMb'),
@@ -176,7 +177,7 @@ final class AdminProjects
                 'orphans' => (int)$orph['b'], 'orphansCount' => (int)$orph['n'], 'trash' => (int)$trash['b'], 'trashCount' => (int)$trash['n']],
             'types' => array_map(fn($t) => ['type' => $t['t'], 'count' => (int)$t['n'], 'bytes' => (int)$t['b']], $types),
             'bigProjects' => array_map(fn($r) => ['id' => $r['id'], 'title' => $r['title'], 'owner' => $r['owner'], 'size' => (int)$r['size_bytes'], 'files' => (int)$r['files'], 'trashed' => (bool)$r['deleted_at']], $big),
-            'bigFiles' => array_map(fn($r) => ['sha' => substr($r['sha256'], 0, 12), 'mime' => $r['mime'], 'bytes' => (int)$r['bytes'], 'uses' => (int)$r['uses'], 'project' => $r['project'], 'createdAt' => App::iso($r['created_at'])], $files),
+            'bigFiles' => array_map(fn($r) => ['sha' => substr($r['sha256'], 0, 12), 'mime' => $r['mime'], 'bytes' => (int)$r['bytes'], 'uses' => (int)$r['uses'], 'project' => $r['project'], 'versionOf' => $r['version_of'], 'createdAt' => App::iso($r['created_at'])], $files),
         ];
     }
     /* Очистить корзину целиком (всех пользователей) — сразу, не дожидаясь срока. */

@@ -59,7 +59,8 @@ final class Auth
             if (parse_url($origin, PHP_URL_HOST) !== explode(':', $host)[0]) throw new HttpError(403, 'Запрос с чужого сайта отклонён.');
         }
         if (self::current()) {
-            $sent = $_SERVER['HTTP_X_XS_CSRF'] ?? '';
+            // Обычная форма (страница установки входа) заголовок послать не может — токен в поле csrf.
+            $sent = $_SERVER['HTTP_X_XS_CSRF'] ?? $_POST['csrf'] ?? '';
             if (!is_string($sent) || !hash_equals(App::$session['csrf'], $sent)) throw new HttpError(403, 'Сессия устарела: обновите страницу.');
         }
     }

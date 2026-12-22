@@ -201,6 +201,12 @@ const out = path.join(__dirname, 'out'); fs.mkdirSync(out, {recursive: true});
   // 16. Поворот: в сцене и в PDF
   const rd = XS.Model.blankDoc('custom', 'Поворот', {width: 100, height: 60});
   rd.sides[0].elements.push(XS.Model.element('text', {text: 'Наклон', x: 20, y: 20, w: 60, h: 20, rotate: 30}), XS.Model.element('line', {x: 0, y: 0, w: 10, h: 0, rotate: 45}));
+  // Недобрый документ (4.7): тип и адрес файла не могут закрыть атрибут; настройки мастера печати и память импорта целы
+  const evil = XS.Model.normalizeDoc({...JSON.parse(JSON.stringify(rd)), assets: {a: {name: 'a', mime: 'image/png" onerror="x', data: 'data:image/png" onerror="x;base64,QUJD'}, b: {name: 'b', mime: 'image/png', data: 'data:image/png;base64,QUJD'}, c: {name: 'c', mime: 'image/svg+xml', data: "data:image/svg+xml,<svg xmlns='x'/>"}, d: {name: 'd', mime: '', data: 'javascript:1'}},
+    output: {margin: '5"><b>', naming: 'x', print: {batch: 50}, importMemory: {a: 1}, cutMarks: 0}});
+  for (const x of Object.values(evil.assets)) assert.ok(!/["'<>\s]/.test(x.data + x.mime), x.name + ': ' + x.data);
+  assert.strictEqual(evil.assets.b.data, 'data:image/png;base64,QUJD'); assert.ok(evil.assets.c.data.startsWith('data:image/svg+xml;base64,')); assert.strictEqual(evil.assets.d.data, '');
+  assert.deepStrictEqual([evil.output.margin, evil.output.naming, evil.output.print.batch, evil.output.importMemory.a, evil.output.cutMarks], [5, 'x', 50, 1, false]);
   const rn = XS.Model.normalizeDoc(JSON.parse(JSON.stringify(rd)));
   assert.strictEqual(rn.sides[0].elements[0].rotate, 30); assert.strictEqual(rn.sides[0].elements[1].rotate, 0, 'линия не поворачивается');
   const rs = XS.Scene.build(rn, 0, null, 0);

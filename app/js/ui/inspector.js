@@ -56,7 +56,7 @@
   function fontPick(value, set, key, o = {}) { return UI.fontButton ? UI.fontButton(value, v => apply(() => set(v), key), o) : select([...(o.allowEmpty ? [['', o.allowEmpty]] : []), ...fontOptions()], value, set, key); }
   function assetCard(asset, extra = '') {
     const c = h('div', 'asset-card');
-    c.innerHTML = (asset && !XS.Assets.isPdf(asset) ? `<img src="${asset.data}" alt="">` : `<div class="pdf">${asset ? 'PDF' : '—'}</div>`) +
+    c.innerHTML = (asset && !XS.Assets.isPdf(asset) ? `<img src="${XS.esc(asset.data)}" alt="">` : `<div class="pdf">${asset ? 'PDF' : '—'}</div>`) +
       `<div class="meta"><b>${asset ? XS.esc(asset.name) : 'не выбран'}</b>${XS.esc(extra)}</div>`;
     return c;
   }

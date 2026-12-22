@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Скрипты — только свои и виджет группы с tsoy.in; встроенные в разметку обработчики (onclick="…") не выполняются.
+       connect-src https: — картинки и таблицы по ссылкам пользователя берутся напрямую. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://tsoy.in; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' https: data: blob:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; object-src 'self' blob:; frame-src 'self' blob:; base-uri 'none'; form-action 'self'">
   <title>XSatsu Студия</title>
   <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="img/favicon-64.png" sizes="64x64" type="image/png">
@@ -25,7 +28,7 @@
   <script defer src="vendor/tsoy-group.js?v=1.5.1"></script>
   <script defer src="js/core/util.js?v=13"></script>
   <script defer src="js/core/guest-data.js?v=13"></script>
-  <script defer src="js/core/model.js?v=13"></script>
+  <script defer src="js/core/model.js?v=14"></script>
   <script defer src="js/core/formats.js?v=13"></script>
   <script defer src="js/core/names.js?v=13"></script>
   <script defer src="js/core/fields.js?v=13"></script>
@@ -43,7 +46,7 @@
   <script defer src="js/core/export.js?v=15"></script>
   <script defer src="js/core/print-plan.js?v=13"></script>
   <script defer src="js/core/api.js?v=14"></script>
-  <script defer src="js/core/store.js?v=13"></script>
+  <script defer src="js/core/store.js?v=14"></script>
   <script defer src="js/core/history.js?v=13"></script>
   <script defer src="js/core/presets.js?v=13"></script>
   <script defer src="js/core/importers.js?v=13"></script>
@@ -59,26 +62,26 @@
   <script defer src="js/ui/settings.js?v=14"></script>
   <script defer src="js/ui/selection.js?v=13"></script>
   <script defer src="js/ui/context-menu.js?v=13"></script>
-  <script defer src="js/ui/keys.js?v=14"></script>
+  <script defer src="js/ui/keys.js?v=15"></script>
   <script defer src="js/ui/stage.js?v=13"></script>
   <script defer src="js/ui/layers.js?v=13"></script>
-  <script defer src="js/ui/data.js?v=13"></script>
-  <script defer src="js/ui/sheet.js?v=13"></script>
-  <script defer src="js/ui/inspector.js?v=13"></script>
+  <script defer src="js/ui/data.js?v=14"></script>
+  <script defer src="js/ui/sheet.js?v=14"></script>
+  <script defer src="js/ui/inspector.js?v=14"></script>
   <script defer src="js/ui/font-picker.js?v=14"></script>
-  <script defer src="js/ui/export-dialog.js?v=13"></script>
-  <script defer src="js/ui/print-master.js?v=13"></script>
-  <script defer src="js/ui/tools.js?v=13"></script>
-  <script defer src="js/ui/import-dialog.js?v=13"></script>
-  <script defer src="js/ui/photos.js?v=13"></script>
+  <script defer src="js/ui/export-dialog.js?v=14"></script>
+  <script defer src="js/ui/print-master.js?v=14"></script>
+  <script defer src="js/ui/tools.js?v=14"></script>
+  <script defer src="js/ui/import-dialog.js?v=14"></script>
+  <script defer src="js/ui/photos.js?v=14"></script>
   <script defer src="js/ui/palette.js?v=15"></script>
   <script defer src="js/ui/whats-new.js?v=14"></script>
   <script defer src="js/ui/forms.js?v=13"></script>
-  <script defer src="js/ui/home.js?v=14"></script>
-  <script defer src="js/ui/account.js?v=17"></script>
-  <script defer src="js/ui/admin.js?v=16"></script>
+  <script defer src="js/ui/home.js?v=15"></script>
+  <script defer src="js/ui/account.js?v=18"></script>
+  <script defer src="js/ui/admin.js?v=17"></script>
   <script defer src="js/ui/admin-users.js?v=14"></script>
-  <script defer src="js/ui/admin-projects.js?v=14"></script>
+  <script defer src="js/ui/admin-projects.js?v=15"></script>
   <script defer src="js/ui/admin-library.js?v=14"></script>
   <script defer src="js/ui/admin-sso.js?v=2"></script>
   <script defer src="js/ui/boot.js?v=15"></script>
@@ -215,7 +218,7 @@
           <div id="dropHint" class="drop-hint" hidden>Отпустите: PDF или картинка станет фоном, шрифт добавится в проект</div>
         </div>
         <div id="warnings" class="warnings" hidden></div>
-        <footer class="statusbar"><span id="statusSel"></span><span class="spacer"></span><span id="statusCursor" class="muted"></span><button class="link" onclick="XS.UI.Keys.help()"><i data-icon="keyboard" data-size="14"></i>Горячие клавиши</button></footer>
+        <footer class="statusbar"><span id="statusSel"></span><span class="spacer"></span><span id="statusCursor" class="muted"></span><button class="link" id="statusKeys" type="button"><i data-icon="keyboard" data-size="14"></i>Горячие клавиши</button></footer>
       </section>
 
       <aside class="panel right">
