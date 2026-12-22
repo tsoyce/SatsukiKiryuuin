@@ -4,18 +4,16 @@
   'use strict';
   const XS = global.XS;
 
-  function newPdf(title) {
-    const P = global.PDFLib;
-    if (!P) throw new Error('Не загружена библиотека PDF (vendor/pdf-lib.min.js).');
-    return P.PDFDocument.create().then(pdf => {
-      pdf.registerFontkit(global.fontkit);
-      pdf.setTitle(title || 'XSatsu');
-      pdf.setProducer('XSatsu Студия'); pdf.setCreator('XSatsu Студия');
-      // Печать в масштабе 100%: иначе просмотрщик (Chrome, Acrobat) по умолчанию «вписывает» лист
-      // в область печати принтера, и А4 выходит уменьшенным на 3–6% — раскладка встык перестаёт совпадать с резом.
-      pdf.catalog.getOrCreateViewerPreferences().setPrintScaling(P.PrintScaling.None);
-      return pdf;
-    });
+  async function newPdf(title) {
+    const [P, fontkit] = await Promise.all([XS.lib('pdf-lib'), XS.lib('fontkit')]);
+    const pdf = await P.PDFDocument.create();
+    pdf.registerFontkit(fontkit);
+    pdf.setTitle(title || 'XSatsu');
+    pdf.setProducer('XSatsu Студия'); pdf.setCreator('XSatsu Студия');
+    // Печать в масштабе 100%: иначе просмотрщик (Chrome, Acrobat) по умолчанию «вписывает» лист
+    // в область печати принтера, и А4 выходит уменьшенным на 3–6% — раскладка встык перестаёт совпадать с резом.
+    pdf.catalog.getOrCreateViewerPreferences().setPrintScaling(P.PrintScaling.None);
+    return pdf;
   }
   function sideIndexes(doc, which) {
     const all = doc.sides.map((_, i) => i);

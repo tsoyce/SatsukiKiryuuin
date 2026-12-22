@@ -18,23 +18,25 @@
   <link rel="stylesheet" href="css/brand.css?v=15">
   <link rel="stylesheet" href="css/admin.css?v=14">
   <link rel="stylesheet" href="css/mobile.css?v=14">
-  <script defer src="vendor/pdf-lib.min.js"></script>
-  <script defer src="vendor/fontkit.umd.min.js"></script>
-  <script defer src="vendor/pdf.min.js"></script>
+  <!-- text/xs-lib браузер не скачивает: XS.lib() (js/core/util.js) берёт такой файл, когда он понадобился -->
+  <script type="text/xs-lib" data-lib="pdf-lib" src="vendor/pdf-lib.min.js"></script>
+  <script type="text/xs-lib" data-lib="fontkit" src="vendor/fontkit.umd.min.js"></script>
+  <script type="text/xs-lib" data-lib="pdfjs" src="vendor/pdf.min.js"></script>
+  <script type="text/xs-lib" data-lib="pdf-worker" src="vendor/pdf.worker.min.js"></script>
   <script defer src="vendor/fflate.min.js"></script>
   <script defer src="vendor/petrovich.min.js"></script>
   <script defer src="vendor/qrcode.js"></script>
   <!-- кнопка группы TSOY: облако с проектами автора и плашка Created by TSOY (vendor/README.md) -->
-  <script defer src="vendor/tsoy-group.js?v=1.5.1"></script>
-  <script defer src="js/core/util.js?v=13"></script>
+  <script defer data-separate src="vendor/tsoy-group.js?v=1.5.1"></script>
+  <script defer src="js/core/util.js?v=14"></script>
   <script defer src="js/core/guest-data.js?v=13"></script>
   <script defer src="js/core/model.js?v=14"></script>
   <script defer src="js/core/formats.js?v=13"></script>
   <script defer src="js/core/names.js?v=13"></script>
   <script defer src="js/core/fields.js?v=13"></script>
-  <script defer src="js/core/fonts.js?v=14"></script>
+  <script defer src="js/core/fonts.js?v=15"></script>
   <script defer src="js/core/layout.js?v=13"></script>
-  <script defer src="js/core/assets.js?v=13"></script>
+  <script defer src="js/core/assets.js?v=14"></script>
   <script defer src="js/core/qr.js?v=13"></script>
   <script defer src="js/core/barcode.js?v=13"></script>
   <script defer src="js/core/scene.js?v=13"></script>
@@ -43,7 +45,7 @@
   <script defer src="js/core/zip.js?v=13"></script>
   <script defer src="js/core/impose.js?v=13"></script>
   <script defer src="js/core/check.js?v=13"></script>
-  <script defer src="js/core/export.js?v=15"></script>
+  <script defer src="js/core/export.js?v=16"></script>
   <script defer src="js/core/print-plan.js?v=13"></script>
   <script defer src="js/core/api.js?v=14"></script>
   <script defer src="js/core/store.js?v=14"></script>
@@ -53,7 +55,7 @@
   <script defer src="js/core/data-tools.js?v=13"></script>
   <script defer src="js/core/import-map.js?v=13"></script>
   <script defer src="js/core/remote-images.js?v=13"></script>
-  <script defer src="js/ui/app.js?v=13"></script>
+  <script defer src="js/ui/app.js?v=14"></script>
   <script defer src="js/ui/icons.js?v=13"></script>
   <script defer src="js/ui/prefs.js?v=13"></script>
   <script defer src="js/ui/motion.js?v=13"></script>
@@ -68,7 +70,7 @@
   <script defer src="js/ui/data.js?v=14"></script>
   <script defer src="js/ui/sheet.js?v=14"></script>
   <script defer src="js/ui/inspector.js?v=14"></script>
-  <script defer src="js/ui/font-picker.js?v=14"></script>
+  <script defer src="js/ui/font-picker.js?v=15"></script>
   <script defer src="js/ui/export-dialog.js?v=14"></script>
   <script defer src="js/ui/print-master.js?v=14"></script>
   <script defer src="js/ui/tools.js?v=14"></script>
@@ -76,15 +78,15 @@
   <script defer src="js/ui/photos.js?v=14"></script>
   <script defer src="js/ui/palette.js?v=15"></script>
   <script defer src="js/ui/whats-new.js?v=14"></script>
-  <script defer src="js/ui/forms.js?v=13"></script>
-  <script defer src="js/ui/home.js?v=15"></script>
+  <script defer src="js/ui/forms.js?v=14"></script>
+  <script defer src="js/ui/home.js?v=16"></script>
   <script defer src="js/ui/account.js?v=18"></script>
-  <script defer src="js/ui/admin.js?v=17"></script>
-  <script defer src="js/ui/admin-users.js?v=14"></script>
-  <script defer src="js/ui/admin-projects.js?v=15"></script>
-  <script defer src="js/ui/admin-library.js?v=14"></script>
-  <script defer src="js/ui/admin-sso.js?v=2"></script>
-  <script defer src="js/ui/boot.js?v=15"></script>
+  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin.js?v=17"></script>
+  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-users.js?v=14"></script>
+  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-projects.js?v=15"></script>
+  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-library.js?v=15"></script>
+  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-sso.js?v=2"></script>
+  <script defer src="js/ui/boot.js?v=16"></script>
 </head>
 <body>
   <!-- ГЛАВНАЯ: создать / открыть проект -->

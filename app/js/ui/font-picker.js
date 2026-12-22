@@ -317,9 +317,10 @@
     if (button) { button.disabled = true; button.textContent = 'Читаем…'; }
     try {
       const picked = {};
+      await XS.lib('fontkit'); // нет сети — говорим об этом, а не «не удалось прочитать шрифт»
       for (const fd of entry.faces) {
         let info, bytes;
-        try { bytes = new Uint8Array(await (await fd.blob()).arrayBuffer()); info = F().inspect(bytes); } catch (e) { continue; }
+        try { bytes = new Uint8Array(await (await fd.blob()).arrayBuffer()); info = await F().inspect(bytes); } catch (e) { continue; }
         const st = String(fd.style).toLowerCase();
         const exact = /^(regular|normal|обычный|bold|italic|bold italic|oblique|bold oblique)$/.test(st);
         if (!picked[info.variant] || (exact && !picked[info.variant].exact)) picked[info.variant] = {bytes, info, exact, name: fd.fullName};

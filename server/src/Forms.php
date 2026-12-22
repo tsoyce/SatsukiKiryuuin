@@ -117,7 +117,7 @@ final class Forms
     /* Ответы: ?pending=1 — только не перенесённые в проект. */
     public static function responses(array $p): array
     {
-        $f = self::ownForm($p, 'view');
+        $f = self::ownForm($p, 'edit'); // ответы — данные гостей: как и перенос в проект, только с правом правки
         $pending = ($_GET['pending'] ?? '') === '1';
         $rows = App::all('SELECT id, answers, created_at, imported_at FROM form_responses WHERE form_id = ?' . ($pending ? ' AND imported_at IS NULL' : '') . ' ORDER BY id LIMIT 5000', [$f['id']]);
         return ['responses' => array_map(fn($r) => ['id' => (int)$r['id'], 'answers' => json_decode($r['answers'], true) ?: [], 'at' => App::iso($r['created_at']), 'importedAt' => App::iso($r['imported_at'])], $rows)];

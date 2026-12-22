@@ -39,6 +39,13 @@
 | `tools/dev-router.php` | Локальный запуск Студии вместе с API: `php -S 127.0.0.1:8091 -t app tools/dev-router.php`. |
 | `tools/deploy/server-install.sh` | Установка/обновление на сервере одной командой (база, config.php, миграции, обмен каталогов сайта, проверка). |
 | `docs/DEPLOY.md` | Как устроено на o.utmns.ru, выкладка, первый вход, обслуживание, локальная разработка. |
+| `tools/deploy/xsatsu-deploy.sh` | **v4.8.** Сама выкладка: копия, миграции, замена, проверка, откат. На сервере — принудительная команда ключа GitHub. |
+| `tools/build.cjs` | **v4.8.** Сборка выпуска: склеивает скрипты и стили из `index.html` в `build/*.<отпечаток>`, вписывает их в `sw.js`. В разработке не нужна. |
+| `tools/build-preset-thumbs.cjs` | **v4.8.** Превью готовых шаблонов → `app/presets/thumbs/`. Запускать после правки `presets.js`. |
+| `tests/browser.test.cjs` | **v4.8.** Путь человека в собранной Студии: компьютер и телефон, анкета, управление, без сети. |
+| `tests/deploy.test.sh` | **v4.8.** Выкладка на временную установку: обновление, поломка с возвратом, откат, лишние команды. |
+| `.github/workflows/deploy.yml` | **v4.8.** Автовыкладка после зелёного CI на `main` (docs/DEPLOY.md). |
+| `app/.htaccess` | **v4.8.** Сжатие и сроки кэша (Apache). |
 | `tools/build-font-catalog.cjs` | Пересобирает `app/fonts/google-catalog.json` из npm-пакета `google-font-metadata` (команда — в начале файла). |
 | `tools/extract-legacy-presets.cjs` | Достаёт картинки и цитаты из base64-скриптов v25 в `app/presets/assets/`. |
 | `PROJECT_TREE.md` | Этот файл. |
@@ -168,7 +175,8 @@ app/
 - **«Загружаем проект…» долго** → `api.js` (пределы ожидания), `store.js#hydrate`, `Assets.php#download`; заглушка недогруженного файла — `render-canvas.js#drawPicture`.
 - **У пользователя старая версия** → `sw.js` (имя кэша, страница с `cache: no-cache`), `whats-new.js#registerWorker` (перезагрузка при обновлении), `?v=` в `index.html`.
 - **На телефоне что-то не помещается** → `mobile.css` (≤820px — телефон, 821–1180px — узкое окно), листы — `mobile.js`.
-- **Новый шаблон** → `presets.js` (`LIST`, флаг `isNew` — метка «новое»), картинки — в `presets/assets/`. Превью на главной рисуются сами (`home.js#thumbs`, кэш в localStorage — при изменении шаблонов увеличьте `VERSION`).
+- **Тяжёлая библиотека или раздел по надобности** → `<script type="text/xs-lib" data-lib="имя">` в `index.html` и `await XS.lib('имя')` (`core/util.js`).
+- **Новый шаблон** → `node tools/build-preset-thumbs.cjs` для превью; `presets.js` (`LIST`, флаг `isNew` — метка «новое»), картинки — в `presets/assets/`. Превью на главной рисуются сами (`home.js#thumbs`, кэш в localStorage — при изменении шаблонов увеличьте `VERSION`).
 - **Поворот** → `el.rotate` (градусы, по часовой, вокруг центра; у линий всегда 0): `scene.js` (`op.rot/cx/cy`), `render-canvas.js`, `render-pdf.js#rotation`, ручка и размер повёрнутого — `stage.js`.
 - **Новый формат поля** → `formats.js#apply` (+ подсказка в `HINTS`); слово по полу `{ФИО:принял/приняла}` и `{ФИО:буквы}` — `names.js`.
 - **Команда в палитре** → `palette.js#commands` (или строка в `keys.js#MAP` — попадёт туда сама).

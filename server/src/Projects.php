@@ -37,6 +37,7 @@ final class Projects
     private static function validateDoc(mixed $doc, string $id): array
     {
         if (!is_array($doc) || ($doc['format'] ?? '') !== 'xsatsu-doc') throw new HttpError(422, 'Это не проект XSatsu Студии.');
+        self::checkShape($doc);
         $doc['id'] = $id;
         $hashes = [];
         foreach (($doc['assets'] ?? []) as $a) if (is_array($a) && isset($a['sha256']) && is_string($a['sha256'])) $hashes[] = $a['sha256'];
@@ -53,6 +54,35 @@ final class Projects
         $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if (strlen($json) > (int)App::$config['max_doc_mb'] * 1024 * 1024) throw new HttpError(413, 'Проект слишком большой.');
         return [$json, $doc, $hashes];
+    }
+    /* Скелет документа: Студия сама исправляет мелочи (normalizeDoc), но строка вместо списка роняла бы экран
+     * у всех, кому проект доступен. Пустой объект JSON в PHP — тоже массив, поэтому {} и [] здесь равны. */
+    private static function checkShape(array $doc): void
+    {
+        $bad = fn(string $where) => throw new HttpError(422, 'Проект повреждён: ' . $where . '. Обновите страницу и повторите.');
+        $listOf = function (mixed $v, string $where) use ($bad): array {
+            if ($v === null) return [];
+            if (!is_array($v) || !array_is_list($v)) $bad($where);
+            foreach ($v as $x) if (!is_array($x)) $bad($where);
+            return $v;
+        };
+        if (isset($doc['title']) && !is_string($doc['title'])) $bad('название');
+        foreach (['page' => 'размер макета', 'data' => 'таблица', 'assets' => 'файлы', 'output' => 'настройки выгрузки', 'greeting' => 'обращение'] as $k => $where) {
+            if (isset($doc[$k]) && !is_array($doc[$k])) $bad($where);
+        }
+        foreach (['width', 'height'] as $k) if (isset($doc['page'][$k]) && !is_numeric($doc['page'][$k])) $bad('размер макета');
+        foreach ($listOf($doc['sides'] ?? null, 'стороны макета') as $s) {
+            $listOf($s['elements'] ?? null, 'элементы макета');
+            $listOf($s['groups'] ?? null, 'группы элементов');
+        }
+        foreach ($listOf($doc['data']['columns'] ?? null, 'столбцы таблицы') as $c) if (isset($c['name']) && !is_scalar($c['name'])) $bad('столбцы таблицы');
+        foreach ($listOf($doc['data']['rows'] ?? null, 'строки таблицы') as $r) {
+            if (!isset($r['cells'])) continue;
+            if (!is_array($r['cells'])) $bad('строки таблицы');
+            foreach ($r['cells'] as $v) if ($v !== null && !is_scalar($v)) $bad('строки таблицы');
+        }
+        foreach ($doc['assets'] ?? [] as $a) if (!is_array($a)) $bad('файлы');
+        $listOf($doc['fonts'] ?? null, 'шрифты');
     }
     private static function meta(array $doc): array
     {

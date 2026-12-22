@@ -171,7 +171,7 @@
   /* Свой файл шрифта (TTF/OTF/WOFF/WOFF2). Семейство и начертание берутся из самого файла. */
   UI.addFont = async (file, {quiet = false} = {}) => {
     const data = await XS.readFileAsDataUrl(file);
-    const info = XS.Fonts.inspect(XS.dataUrlToBytes(data).bytes);
+    const info = await XS.Fonts.inspect(XS.dataUrlToBytes(data).bytes);
     if (!info.cyrillic) UI.toast('В шрифте «' + info.family + '» нет кириллицы — русский текст будет пропадать.', true);
     else if (info.restricted) UI.toast('Автор шрифта «' + info.family + '» запретил встраивать его в документы — проверьте лицензию перед печатью в типографии.', true);
     UI.edit(doc => { doc.fonts = doc.fonts.filter(f => !(f.family === info.family && f.variant === info.variant)); doc.fonts.push({id: XS.uid('font'), family: info.family, variant: info.variant, source: 'upload', name: file.name, data}); });

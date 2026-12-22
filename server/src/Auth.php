@@ -7,6 +7,7 @@ namespace XSatsu;
 final class Auth
 {
     public const COOKIE = 'xs_session';
+    private const LOGIN_FAILS_ALL = 60; // промахов на один логин со всех адресов за 15 минут
 
     public static function hash(string $password): string
     {
@@ -141,8 +142,12 @@ final class Auth
         $password = (string)($b['password'] ?? '');
         $since = App::now(-900);
         $byIp = (int)App::one('SELECT COUNT(*) n FROM login_attempts WHERE ip = ? AND at > ? AND ok = 0', [App::ip(), $since])['n'];
+        // v4.8: восемь промахов закрывают вход с этого адреса, а не всем: чужие ошибки не запирали хозяина логина.
+        // Подбор с многих адресов упирается в общий предел; адрес, с которого в этот логин уже входили, он не касается.
+        $pair = (int)App::one('SELECT COUNT(*) n FROM login_attempts WHERE login = ? AND ip = ? AND at > ? AND ok = 0', [$login, App::ip(), $since])['n'];
         $byLogin = (int)App::one('SELECT COUNT(*) n FROM login_attempts WHERE login = ? AND at > ? AND ok = 0', [$login, $since])['n'];
-        if ($byIp >= 20 || $byLogin >= 8) throw new HttpError(429, 'Слишком много попыток входа. Подождите 15 минут.');
+        $known = $byLogin >= self::LOGIN_FAILS_ALL && App::one('SELECT id FROM login_attempts WHERE login = ? AND ip = ? AND ok = 1 LIMIT 1', [$login, App::ip()]);
+        if ($byIp >= 20 || $pair >= 8 || ($byLogin >= self::LOGIN_FAILS_ALL && !$known)) throw new HttpError(429, 'Слишком много попыток входа. Подождите 15 минут.');
         $u = App::one('SELECT * FROM users WHERE login = ?', [$login]);
         $ok = $u && password_verify($password, $u['password_hash']);
         App::q('INSERT INTO login_attempts (ip, login, at, ok) VALUES (?,?,?,?)', [App::ip(), $login, App::now(), $ok ? 1 : 0]);
@@ -175,13 +180,20 @@ final class Auth
         if (Sso::only()) throw new HttpError(403, 'Регистрация — через ' . Sso::appName() . ': нажмите «Войти».', ['ssoOnly' => true]);
         if ($mode === 'closed') throw new HttpError(403, 'Регистрация закрыта. Попросите администратора создать учётную запись.');
         $invite = null;
-        if ($mode === 'invite') {
-            $code = App::str($b, 'invite', 100, true);
-            $invite = App::one('SELECT * FROM invites WHERE code_hash = ? AND uses < max_uses AND (expires_at IS NULL OR expires_at > ?)', [hash('sha256', strtoupper(trim($code))), App::now()]);
-            if (!$invite) throw new HttpError(403, 'Приглашение не найдено, истекло или уже использовано.');
-        }
-        $u = self::createUser(App::str($b, 'login', 100, true), App::str($b, 'name'), (string)($b['password'] ?? ''), $invite['role'] ?? 'user', App::str($b, 'email') ?: null);
-        if ($invite) App::q('UPDATE invites SET used_by = ?, used_at = ?, uses = uses + 1 WHERE code_hash = ?', [$u['id'], App::now(), $invite['code_hash']]);
+        $hash = $mode === 'invite' ? hash('sha256', strtoupper(trim(App::str($b, 'invite', 100, true)))) : '';
+        App::db()->beginTransaction();
+        try {
+            if ($mode === 'invite') {
+                // v4.8: место в приглашении занимаем одним запросом до создания учётной записи: два человека,
+                // нажавшие «Зарегистрироваться» разом, по одноразовому коду вдвоём не пройдут.
+                $taken = App::q('UPDATE invites SET uses = uses + 1, used_at = ? WHERE code_hash = ? AND uses < max_uses AND (expires_at IS NULL OR expires_at > ?)', [App::now(), $hash, App::now()])->rowCount();
+                if (!$taken) throw new HttpError(403, 'Приглашение не найдено, истекло или уже использовано.');
+                $invite = App::one('SELECT * FROM invites WHERE code_hash = ?', [$hash]);
+            }
+            $u = self::createUser(App::str($b, 'login', 100, true), App::str($b, 'name'), (string)($b['password'] ?? ''), $invite['role'] ?? 'user', App::str($b, 'email') ?: null);
+            if ($invite) App::q('UPDATE invites SET used_by = ? WHERE code_hash = ?', [$u['id'], $hash]);
+            App::db()->commit();
+        } catch (\Throwable $e) { App::db()->rollBack(); throw $e; }
         self::startSession($u);
         App::audit('register', 'user', (string)$u['id'], ['login' => $u['login']] + ($invite ? ['invite' => substr($invite['code_hash'], 0, 16)] : []));
         return self::state();

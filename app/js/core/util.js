@@ -85,5 +85,31 @@
     return [...out].sort((x, y) => x - y);
   }
 
-  Object.assign(XS, {MM_PER_PT, uid, clamp, num, clone, pause, esc, key, dataUrlToBytes, bytesToDataUrl, readFileAsDataUrl, fetchBytes, fetchDataUrl, fetchJson, download, hexToRgb, debounce, parseRange});
+  /* Тяжёлые библиотеки и админка грузятся, когда понадобились (4.8). Адреса — в index.html:
+   * <script type="text/xs-lib" data-lib="имя" src="…"> браузер сам не скачивает; сборка (tools/build.cjs) подменяет src. */
+  const LIB_GLOBAL = {'pdf-lib': 'PDFLib', fontkit: 'fontkit', pdfjs: 'pdfjsLib'};
+  const libs = new Map();
+  const libUrls = name => global.document ? [...document.querySelectorAll('script[data-lib="' + name + '"]')].map(s => s.getAttribute('src')) : [];
+  function addScript(src) {
+    return new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = src; el.async = false;
+      el.onload = resolve;
+      el.onerror = () => { el.remove(); reject(new Error('Не загрузилась часть Студии. Проверьте интернет и повторите; если не поможет — обновите страницу.')); };
+      document.head.append(el);
+    });
+  }
+  function lib(name) {
+    const g = LIB_GLOBAL[name];
+    if (g && global[g]) return Promise.resolve(global[g]);
+    if (!libs.has(name)) {
+      const urls = libUrls(name);
+      const task = urls.length ? Promise.all(urls.map(addScript)).then(() => g ? global[g] : undefined) : Promise.reject(new Error('Нет библиотеки «' + name + '» в index.html.'));
+      task.catch(() => libs.delete(name)); // без сети не запоминаем: следующая попытка скачает заново
+      libs.set(name, task);
+    }
+    return libs.get(name);
+  }
+
+  Object.assign(XS, {lib, libUrls, MM_PER_PT, uid, clamp, num, clone, pause, esc, key, dataUrlToBytes, bytesToDataUrl, readFileAsDataUrl, fetchBytes, fetchDataUrl, fetchJson, download, hexToRgb, debounce, parseRange});
 })(typeof window !== 'undefined' ? window : globalThis);

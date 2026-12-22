@@ -9,7 +9,7 @@ const env = {...process.env, XS_ENV: 'dev', XS_DB_DSN: process.env.XS_TEST_DSN |
 // Чистая база
 execFileSync('php', ['-r', `$p=new PDO(getenv('XS_DB_DSN'),getenv('XS_DB_USER'),getenv('XS_DB_PASSWORD'));$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach($p->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $t)$p->exec("DROP TABLE \`$t\`");`], {env});
 console.log(execFileSync('php', [path.join(root, 'server/bin/migrate.php')], {env}).toString().trim());
-const srv = spawn('php', ['-S', '127.0.0.1:8097', '-t', path.join(root, 'app'), path.join(root, 'tools/dev-router.php')], {env, stdio: ['ignore', 'ignore', 'pipe']});
+const srv = spawn('php', ['-S', '127.0.0.1:8097', '-t', path.join(root, 'app'), path.join(root, 'tools/dev-router.php')], {env: {...env, PHP_CLI_SERVER_WORKERS: '4'}, stdio: ['ignore', 'ignore', 'pipe']});
 let srvLog = ''; srv.stderr.on('data', d => { srvLog += d; });
 
 class Client {
@@ -376,6 +376,45 @@ const ok = (r, status = 200) => { assert.strictEqual(r.status, status, JSON.stri
   ok(await a.call('PUT', 'v1/settings/user', {prefs: {}}));
   ok(await a.call('PUT', 'v1/settings/system', {maintenance: false}));
   ok(await p2.call('PUT', 'v1/settings/user', {prefs: {}}));
+  // Кривой документ сервер не принимает: он ломал бы экран всем, кому проект доступен (4.8)
+  const cur = ok(await a.call('GET', 'v1/projects/doc-test-1'));
+  for (const [what, bad] of Object.entries({
+    'стороны строкой': {sides: 'x'}, 'стороны объектом': {sides: {front: {}}}, 'пустая сторона': {sides: [null]}, 'элемент числом': {sides: [{id: 'front', elements: [5]}]},
+    'таблица строкой': {data: 'x'}, 'строки объектом': {data: {columns: [], rows: {a: 1}}}, 'строка null': {data: {columns: [], rows: [null]}}, 'ячейка объектом': {data: {columns: [], rows: [{id: 'r', cells: {c1: {x: 1}}}]}},
+    'название списком': {title: ['x']}, 'размер текстом': {page: {width: 'широкий', height: 10}}, 'файлы строкой': {assets: 'x'}, 'файл числом': {assets: {a: 1}}, 'шрифты объектом': {fonts: {a: {}}}, 'выгрузка строкой': {output: 'zip'}
+  })) assert.strictEqual((await a.call('PUT', 'v1/projects/doc-test-1', {doc: {...cur.doc, ...bad}, revision: cur.revision})).status, 422, what);
+  assert.strictEqual(ok(await a.call('GET', 'v1/projects/doc-test-1')).revision, cur.revision, 'кривой документ не должен менять проект');
+  ok(await a.call('PUT', 'v1/projects/doc-test-1', {doc: {...cur.doc, sides: [{id: 'front', elements: [], groups: []}], assets: {}, fonts: [], data: {columns: [{id: 'c1', name: 'ФИО'}], rows: [{id: 'r1', cells: {}}, {id: 'r2', cells: {c1: 5}}]}}, revision: cur.revision}));
+  // Права на анкету: при просмотре видно анкету, но не ответы (4.8)
+  const ff = ok(await a.call('POST', 'v1/projects/doc-test-1/forms', {fields: [{column: 'ФИО', required: true}]}));
+  ok(await anon.call('POST', 'v1/f/' + ff.token, {answers: {'ФИО': 'Гость'}}));
+  const fpath = 'v1/projects/doc-test-1/forms/' + ff.forms[0].id + '/responses';
+  ok(await a.call('POST', 'v1/projects/doc-test-1/shares', {login: 'petr', permission: 'view'}));
+  assert.strictEqual(ok(await p2.call('GET', 'v1/projects/doc-test-1/forms')).forms.length, 1);
+  ok(await p2.call('GET', fpath), 403);
+  ok(await a.call('POST', 'v1/projects/doc-test-1/shares', {login: 'petr', permission: 'edit'}));
+  assert.strictEqual(ok(await p2.call('GET', fpath)).responses.length, 1);
+  // Одноразовое приглашение, четыре регистрации разом: проходит одна; отказ (логин занят) место не тратит (4.8)
+  ok(await a.call('PUT', 'v1/settings/system', {registration: 'invite'}));
+  const once = ok(await a.call('POST', 'v1/admin/invites', {note: 'гонка'}));
+  ok(await new Client().call('POST', 'v1/auth/register', {invite: once.code, login: 'petr', password: 'password1'}), 409);
+  const race = await Promise.all([1, 2, 3, 4].map(i => new Client().call('POST', 'v1/auth/register', {invite: once.code, login: 'race' + i, password: 'password1'})));
+  assert.deepStrictEqual(race.map(r => r.status).sort(), [200, 403, 403, 403]);
+  assert.strictEqual(ok(await a.call('GET', 'v1/admin/invites')).invites.find(i => i.note === 'гонка').uses, 1);
+  // Блокировка входа — по адресу: чужие промахи не запирают хозяина логина (4.8)
+  const fails = (login, ip, n) => php(`$s=$p->prepare("INSERT INTO login_attempts (ip,login,at,ok) VALUES (?,?,UTC_TIMESTAMP(),0)");for($i=0;$i<${n};$i++)$s->execute([sprintf('${ip}',$i),'${login}']);`);
+  const signIn = (login, password) => new Client().call('POST', 'v1/auth/login', {login, password});
+  fails('admin', '203.0.113.7', 30);
+  ok(await signIn('admin', 'password1'));
+  fails('admin', '198.51.100.%d', 60); // подбор с шестидесяти адресов
+  ok(await signIn('admin', 'password1')); // отсюда уже входили
+  fails('petr', '198.51.100.%d', 60);
+  php(`$p->exec("DELETE FROM login_attempts WHERE login='petr' AND ok=1");`);
+  ok(await signIn('petr', 'password11'), 429); // незнакомый адрес под общим подбором ждёт
+  php(`$p->exec("DELETE FROM login_attempts");`);
+  for (let i = 0; i < 8; i++) ok(await signIn('petr', 'nope'), 401);
+  ok(await signIn('petr', 'password11'), 429);
+  ok(await signIn('admin', 'password1')); // другой логин с того же адреса открыт
   ok(await a.call('POST', 'v1/auth/logout'));
   assert.strictEqual(ok(await a.call('GET', 'v1/auth/state')).user, null);
   ok(await anon.call('GET', 'v1/nothing'), 404);
