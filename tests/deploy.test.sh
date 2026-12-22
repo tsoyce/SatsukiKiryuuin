@@ -35,7 +35,7 @@ release() { # release <версия> [как испортить]
 run() { XSATSU_DEPLOY_CONF="$T/conf" SSH_ORIGINAL_COMMAND="$1" bash "$ROOT/tools/deploy/xsatsu-deploy.sh" > "$T/log" 2>&1; }
 ( cd "$T" && exec env PHP_CLI_SERVER_WORKERS=4 php -d opcache.enable=0 -S 127.0.0.1:$PORT -t "$SITE" > "$T/php.log" 2>&1 ) & SRV=$!
 
-release 9.0.1; release 9.0.2; release 9.0.3 'echo "<?php throw new Exception(1);" > "$T/r/server/src/Projects.php"; rm "$T/r/app/sw.js"'
+release 9.0.1; release 9.0.2; release 9.0.3 'echo "<?php http_response_code(500);" > "$T/r/server/public/index.php"'
 release 9.0.4 'echo "КРИВОЙ SQL;" > "$T/r/server/migrations/999_bad.sql"'; release 9.0.5 'ln -s /etc/passwd "$T/r/app/x.txt"'
 
 run 'deploy 9.0.1' < "$T/9.0.1.tar.gz" || { cat "$T/log"; fail "первая выкладка"; }
@@ -50,7 +50,7 @@ ls "$BASE"/storage/backups/xsatsu-*.tar.gz > /dev/null || fail "копии не�
 [ "$(grep -c 'BEGIN XSatsu' "$SITE/.htaccess")" = 1 ] && [ "$(grep -c 'строка панели' "$SITE/.htaccess")" = 1 ] || fail ".htaccess размножился"
 [ -f "$SITE/build/tab.4567.js" ] && [ ! -e "$SITE/build/old.0123.js" ] || fail "файлы прошлой сборки: свежие держим, старые нет"
 
-run 'deploy 9.0.3' < "$T/9.0.3.tar.gz" && fail "сломанная версия прошла"; has "$T/log" 'вернул 9.0.2'
+run 'deploy 9.0.3' < "$T/9.0.3.tar.gz" && fail "сломанная версия прошла"; has "$T/log" 'вернул 9.0.2'; has "$T/log" 'страница, скрипты и манифест: 200'
 run check; has "$T/log" 'на сайте 9.0.2'
 run 'deploy 9.0.4' < "$T/9.0.4.tar.gz" && fail "кривая миграция прошла"; has "$T/log" 'на сайте прежняя версия'
 run 'deploy 9.0.5' < "$T/9.0.5.tar.gz" && fail "архив со ссылкой прошёл"; has "$T/log" 'не беру'
