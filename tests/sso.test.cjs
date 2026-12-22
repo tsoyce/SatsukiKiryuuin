@@ -68,9 +68,19 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   assert.strictEqual(r.status, 302); assert.match(errorOf(r.location), /не настроен/);
 
   // Установка по ссылке: плохой билет, провайдер с чужим именем, хороший билет
-  r = await anon.go('GET', '/sso/install.php?ticket=bad'); assert.match(r.data, /забрать не удалось/);
-  r = await anon.go('GET', '/sso/install.php'); assert.match(r.data, /ссылку установки/);
-  r = await anon.go('POST', '/sso/install.php', {body: 'ticket=' + encodeURIComponent(RP + '/sso/install.php?ticket=good-ticket'), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+  // 4.7: только администратор и только кнопкой (открыть ссылку мало); форма — с токеном сеанса
+  const formPost = (br, body) => { const c = br.csrf; br.csrf = ''; return br.go('POST', '/sso/install.php', {body: new URLSearchParams(body).toString(), headers: {'Content-Type': 'application/x-www-form-urlencoded'}}).finally(() => { br.csrf = c; }); };
+  r = await anon.go('GET', '/sso/install.php?ticket=good-ticket'); assert.strictEqual(r.status, 403); assert.match(r.data, /только администратор/);
+  r = await formPost(anon, {ticket: 'good-ticket'}); assert.strictEqual(r.status, 403);
+  ok(await admin.api('POST', 'v1/auth/login', {login: 'admin', password: 'password1'}));
+  r = await admin.go('GET', '/sso/install.php?ticket=good-ticket'); assert.match(r.data, /Подключить сайт к/);
+  assert.strictEqual(ok(await anon.api('GET', 'v1/auth/state')).sso.enabled, false, 'открыть ссылку — ещё не подключить');
+  const token = r.data.match(/name="csrf" value="([^"]+)"/)[1];
+  assert.strictEqual((await formPost(admin, {ticket: 'good-ticket'})).status, 403);
+  r = await formPost(admin, {ticket: 'bad', csrf: token}); assert.match(r.data, /забрать не удалось/);
+  r = await admin.go('GET', '/sso/install.php'); assert.match(r.data, /ссылку установки/);
+  r = await formPost(admin, {ticket: RP + '/sso/install.php?ticket=good-ticket', csrf: token});
+  ok(await admin.api('POST', 'v1/auth/logout')); admin.csrf = '';
   assert.match(r.data, /вход через TSOY ID включён/); assert.match(r.data, /Владелец установки/);
   st = ok(await anon.api('GET', 'v1/auth/state'));
   assert.deepStrictEqual(st.sso, {enabled: true, name: 'TSOY ID', only: false});
@@ -106,8 +116,14 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   await ssoLogin(fake, {sub: 'u-olga?', preferred_username: 'olga', email: 'olga@example.com', email_verified: false});
   assert.strictEqual(ok(await fake.api('GET', 'v1/auth/state')).user.login, 'olga-2');
   // Подтверждённая — связывает
+  // и гасит прежний пароль и сеансы: учётную запись с чужой почтой мог завести другой человек
+  const squatter = new Browser(); ok(await squatter.api('POST', 'v1/auth/login', {login: 'olga', password: 'password3'}));
   const olga = new Browser();
-  await ssoLogin(olga, {sub: 'u-olga', email: 'olga@example.com', email_verified: true});
+  r = await ssoLogin(olga, {sub: 'u-olga', email: 'olga@example.com', email_verified: true}, {back: '/#/mine'});
+  assert.strictEqual(r.location, '/?sso_linked=1#/mine');
+  assert.strictEqual(ok(await squatter.api('GET', 'v1/auth/state')).user, null);
+  squatter.csrf = ''; ok(await squatter.api('POST', 'v1/auth/login', {login: 'olga', password: 'password3'}), 401);
+  assert.strictEqual((await ssoLogin(new Browser(), {sub: 'u-olga'})).location, '/', 'второй вход — без сообщения');
   assert.strictEqual(ok(await olga.api('GET', 'v1/auth/state')).user.login, 'olga');
 
   // Почта, которая у сайта встречается дважды или уже связана с другим аккаунтом, не связывает

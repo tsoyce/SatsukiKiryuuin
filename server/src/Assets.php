@@ -7,6 +7,10 @@ namespace XSatsu;
 
 final class Assets
 {
+    /* Файл (assets a) никому не нужен: ни проекту, ни версии из истории, ни шаблонам и шрифтам сайта. */
+    public const UNUSED = 'NOT EXISTS (SELECT 1 FROM project_assets pa WHERE pa.sha256 = a.sha256) AND NOT EXISTS (SELECT 1 FROM project_revision_assets ra WHERE ra.sha256 = a.sha256)
+        AND NOT EXISTS (SELECT 1 FROM site_template_assets sa WHERE sa.sha256 = a.sha256) AND NOT EXISTS (SELECT 1 FROM site_fonts sf WHERE sf.sha256 = a.sha256)';
+
     public static function dir(): string { return rtrim((string)App::$config['storage_dir'], '/') . '/assets'; }
     public static function path(string $sha): string { return self::dir() . '/' . substr($sha, 0, 2) . '/' . $sha; }
     public static function validSha(string $sha): bool { return (bool)preg_match('/^[0-9a-f]{64}$/', $sha); }
@@ -94,7 +98,11 @@ final class Assets
             $ok = $u['role'] === 'admin' || (bool)App::one(
                 'SELECT 1 FROM project_assets pa JOIN projects p ON p.id = pa.project_id LEFT JOIN project_shares s ON s.project_id = p.id AND s.user_id = ?
                  WHERE pa.sha256 = ? AND (p.owner_id = ? OR s.id IS NOT NULL) LIMIT 1', [$u['id'], $sha, $u['id']])
-                || (bool)App::one('SELECT 1 FROM assets WHERE sha256 = ? AND created_by = ?', [$sha, $u['id']]);
+                || (bool)App::one('SELECT 1 FROM assets WHERE sha256 = ? AND created_by = ?', [$sha, $u['id']])
+                // файл из прошлой версии проекта, к которому есть доступ: иначе коллега открывал бы её без картинок
+                || (bool)App::one(
+                'SELECT 1 FROM project_revision_assets ra JOIN projects p ON p.id = ra.project_id LEFT JOIN project_shares s ON s.project_id = p.id AND s.user_id = ? AND (s.expires_at IS NULL OR s.expires_at > ?)
+                 WHERE ra.sha256 = ? AND (p.owner_id = ? OR s.id IS NOT NULL) LIMIT 1', [$u['id'], App::now(), $sha, $u['id']]);
         }
         if (!$ok && Links::present()) {
             // Ссылка (заголовок X-XS-Link или ?link= у старых клиентов): файлы её проекта
@@ -123,12 +131,38 @@ final class Assets
         return null;
     }
 
-    /* Удаляет файлы, на которые не ссылается ни один проект (и которым больше суток). */
-    public static function gc(): int
+    /** Хэши файлов в сохранённом документе. Лишний хэш безвреден (файл проживёт дольше), пропущенный — нет. @return string[] */
+    public static function hashesIn(string $json): array
+    {
+        return preg_match_all('/"sha256"\s*:\s*"([0-9a-f]{64})"/', $json, $m) ? array_values(array_unique($m[1])) : [];
+    }
+    /** Запомнить, какие файлы нужны версии проекта. */
+    public static function linkRevision(string $id, int $rev, array $hashes): void
+    {
+        foreach (array_chunk($hashes, 500) as $part) {
+            $args = [];
+            foreach ($part as $h) array_push($args, $id, $rev, $h);
+            App::q('INSERT IGNORE INTO project_revision_assets (project_id, revision, sha256) VALUES ' . implode(',', array_fill(0, count($part), '(?,?,?)')), $args);
+        }
+        App::q('UPDATE project_revisions SET assets_known = 1 WHERE project_id = ? AND revision = ?', [$id, $rev]);
+    }
+    /** Разобрать версии, сохранённые до 4.7. */
+    public static function indexRevisions(): int
     {
         $n = 0;
-        foreach (App::all('SELECT a.sha256 FROM assets a LEFT JOIN project_assets pa ON pa.sha256 = a.sha256 WHERE pa.sha256 IS NULL AND a.created_at < ?
-            AND NOT EXISTS (SELECT 1 FROM site_template_assets sa WHERE sa.sha256 = a.sha256) AND NOT EXISTS (SELECT 1 FROM site_fonts sf WHERE sf.sha256 = a.sha256)', [App::now(-86400)]) as $r) {
+        while ($r = App::one('SELECT project_id, revision, doc_gz FROM project_revisions WHERE assets_known = 0 LIMIT 1')) {
+            self::linkRevision($r['project_id'], (int)$r['revision'], self::hashesIn((string)@gzuncompress($r['doc_gz'])));
+            $n++;
+        }
+        return $n;
+    }
+
+    /* Удаляет файлы, которые не нужны ни проектам, ни их версиям (и которым больше суток). */
+    public static function gc(): int
+    {
+        self::indexRevisions(); // сначала — разобрать все версии: удалять по неполному списку нельзя
+        $n = 0;
+        foreach (App::all('SELECT a.sha256 FROM assets a WHERE a.created_at < ? AND ' . self::UNUSED, [App::now(-86400)]) as $r) {
             @unlink(self::path($r['sha256']));
             App::q('DELETE FROM assets WHERE sha256 = ?', [$r['sha256']]);
             $n++;

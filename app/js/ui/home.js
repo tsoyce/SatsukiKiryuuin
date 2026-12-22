@@ -139,7 +139,7 @@
       card.className = 'project';
       const date = new Date(scope === 'trash' ? p.deletedAt : p.updatedAt);
       const badge = scope === 'shared' ? `<span class="tag">${XS.esc(p.owner?.name || p.owner?.login || '')} · ${p.permission === 'edit' ? 'редактирование' : 'просмотр'}</span>` : p.shared ? `<span class="tag">${XS.Icons.icon('users', 12)} общий</span>` : '';
-      card.innerHTML = `<div class="thumb" data-open>${p.thumb ? `<img src="${p.thumb}" alt="">` : '<span class="muted">нет превью</span>'}${badge}</div>
+      card.innerHTML = `<div class="thumb" data-open>${p.thumb ? `<img src="${XS.esc(p.thumb)}" alt="">` : '<span class="muted">нет превью</span>'}${badge}</div>
         <div class="info"><b data-open title="${XS.esc(p.title)}">${XS.esc(p.title)}</b>
         <span class="muted small">${XS.esc(XS.Model.KINDS[p.kind]?.label || '')} · записей: ${p.rows} · ${Math.round(p.page?.width || 0)}×${Math.round(p.page?.height || 0)} мм</span>
         <span class="muted small">${scope === 'trash' ? 'удалён' : 'изменён'} ${isNaN(date) ? '' : date.toLocaleString('ru-RU', {dateStyle: 'short', timeStyle: 'short'})}</span></div>

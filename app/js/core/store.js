@@ -109,7 +109,7 @@
         let data = await blobGet(item.sha256);
         if (!data) {
           const r = await XS.Api.call('GET', 'v1/assets/' + item.sha256, undefined, {headers: link ? {'X-XS-Link': link} : undefined});
-          data = XS.bytesToDataUrl(r.bytes, item.mime || r.mime || (item.family ? 'font/ttf' : 'application/octet-stream'));
+          data = XS.bytesToDataUrl(r.bytes, XS.Model.cleanMime(item.mime) || XS.Model.cleanMime(r.mime) || (item.family ? 'font/ttf' : 'application/octet-stream'));
           blobPut(item.sha256, data);
         }
         item.data = data;

@@ -136,12 +136,34 @@
       rows: (Array.isArray(input.data?.rows) ? input.data.rows : []).slice(0, 20000).map(r => ({id: String(r.id || uid('r')), cells: {...(r.cells || {})}, copies: Math.round(num(r.copies, 1, 0, 999))})),
       current: Math.round(num(input.data?.current, 0, 0, 20000))
     };
-    doc.greeting = {...doc.greeting, ...(input.greeting || {})};
+    doc.greeting = like(doc.greeting, input.greeting);
     doc.assets = {};
-    for (const [id, a] of Object.entries(input.assets || {})) if (a && typeof a.data === 'string') doc.assets[id] = {id, name: String(a.name || id), mime: String(a.mime || ''), data: a.data, width: a.width, height: a.height, pages: a.pages, ...(Array.isArray(a.urls) && a.urls.length ? {urls: a.urls.filter(u => typeof u === 'string').slice(0, 20)} : {}), ...(/^[0-9a-f]{64}$/.test(a.sha256 || '') ? {sha256: a.sha256} : {})};
-    doc.fonts = (Array.isArray(input.fonts) ? input.fonts : []).filter(f => f && f.family && typeof f.data === 'string').map(f => ({id: String(f.id || uid('font')), family: String(f.family), variant: ['regular', 'bold', 'italic', 'bolditalic'].includes(f.variant) ? f.variant : 'regular', name: String(f.name || f.family), data: f.data, ...(['google', 'local', 'upload'].includes(f.source) ? {source: f.source} : {}), ...(/^[srdhm]$/.test(f.category || '') ? {category: f.category} : {}), ...(/^[0-9a-f]{64}$/.test(f.sha256 || '') ? {sha256: f.sha256} : {})}));
-    doc.output = {...defaultOutput(doc.kind), ...(input.output || {})};
+    for (const [id, a] of Object.entries(input.assets || {})) if (a && typeof a.data === 'string') doc.assets[id] = {id, name: String(a.name || id), mime: cleanMime(a.mime), data: cleanData(a.data, a.mime), width: a.width, height: a.height, pages: a.pages, ...(Array.isArray(a.urls) && a.urls.length ? {urls: a.urls.filter(u => typeof u === 'string').slice(0, 20)} : {}), ...(/^[0-9a-f]{64}$/.test(a.sha256 || '') ? {sha256: a.sha256} : {})};
+    doc.fonts = (Array.isArray(input.fonts) ? input.fonts : []).filter(f => f && f.family && typeof f.data === 'string').map(f => ({id: String(f.id || uid('font')), family: String(f.family), variant: ['regular', 'bold', 'italic', 'bolditalic'].includes(f.variant) ? f.variant : 'regular', name: String(f.name || f.family), data: cleanData(f.data, 'font/ttf'), ...(['google', 'local', 'upload'].includes(f.source) ? {source: f.source} : {}), ...(/^[srdhm]$/.test(f.category || '') ? {category: f.category} : {}), ...(/^[0-9a-f]{64}$/.test(f.sha256 || '') ? {sha256: f.sha256} : {})}));
+    doc.output = like(defaultOutput(doc.kind), input.output);
     return doc;
+  }
+
+  /* v4.7: файл из документа попадает на страницу адресом data:…, а документ мог прислать кто угодно (коллега, гость по ссылке,
+   * чужой .json). Поэтому тип — только «слово/слово», а в адресе нет кавычек и скобок. Негодный файл остаётся без данных. */
+  const MIME = /^[a-z0-9]+\/[a-z0-9.+-]+$/i;
+  const cleanMime = v => (MIME.test(String(v || '')) ? String(v).toLowerCase() : '');
+  function cleanData(data, mime) {
+    if (typeof data !== 'string' || !data.startsWith('data:')) return '';
+    const comma = data.indexOf(','), head = data.slice(5, comma);
+    if (comma < 0) return '';
+    if (/^([a-z0-9]+\/[a-z0-9.+-]+)?(;[a-z0-9-]+=[\w.-]+)*(;base64)?$/i.test(head) && !/["'<>\s]/.test(data.slice(comma))) return data;
+    try { return XS.bytesToDataUrl(XS.dataUrlToBytes(data).bytes, cleanMime(mime) || cleanMime(head.split(';')[0]) || 'application/octet-stream'); } catch (e) { return ''; }
+  }
+  /* Настройки выгрузки и обращения — того же типа, что по умолчанию: число, галочка или строка. */
+  function like(defaults, input) {
+    const out = {...defaults};
+    for (const [k, v] of Object.entries(input || {})) {
+      const d = defaults[k];
+      if (d === undefined) { out[k] = v; continue; } // память импорта и мастер печати — свои объекты
+      out[k] = typeof d === 'number' ? num(v, d) : typeof d === 'boolean' ? !!v : v == null ? d : String(v);
+    }
+    return out;
   }
 
   /* Группы: элементы одной группы идут подряд; пустые группы удаляются. */
@@ -196,6 +218,7 @@
   }
   /* urls — ссылки, по которым эта картинка скачана (картинка по ссылке хранится в проекте, см. XS.RemoteImages). */
   function addAsset(doc, {name, mime, data, width, height, pages, urls}) {
+    mime = cleanMime(mime); data = cleanData(data, mime);
     // Одинаковые файлы не дублируются.
     for (const a of Object.values(doc.assets)) if (a.data.length === data.length && a.data === data) {
       if (urls?.length) a.urls = [...new Set([...(a.urls || []), ...urls])].slice(-20);
@@ -228,5 +251,5 @@
     for (const id of Object.keys(doc.assets)) if (!used.has(id)) delete doc.assets[id];
   }
 
-  XS.Model = {KINDS, PAGE_PRESETS, PAPER, TYPE_LABELS, CONDITIONS, ELEMENT_DEFAULTS, element, normalizeElement, side, cleanGroups, blankDoc, defaultOutput, normalizeDoc, columnByName, labelColumn, addColumn, addRow, rowValues, addAsset, usedAssets, pruneAssets};
+  XS.Model = {KINDS, PAGE_PRESETS, PAPER, TYPE_LABELS, CONDITIONS, ELEMENT_DEFAULTS, element, normalizeElement, side, cleanGroups, blankDoc, defaultOutput, normalizeDoc, cleanMime, columnByName, labelColumn, addColumn, addRow, rowValues, addAsset, usedAssets, pruneAssets};
 })(typeof window !== 'undefined' ? window : globalThis);

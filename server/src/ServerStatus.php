@@ -26,10 +26,7 @@ final class ServerStatus
     }
     private static function backups(): array
     {
-        $list = [];
-        foreach (glob(self::storage() . '/backups/xsatsu-*.tar.gz') ?: [] as $f) $list[] = ['name' => basename($f), 'bytes' => (int)@filesize($f), 'at' => App::iso(gmdate('Y-m-d H:i:s', (int)@filemtime($f)))];
-        usort($list, fn($a, $b) => strcmp($b['at'], $a['at']));
-        return $list;
+        return array_map(fn($f) => ['name' => basename($f), 'bytes' => (int)@filesize($f), 'at' => App::iso(gmdate('Y-m-d H:i:s', (int)@filemtime($f)))], Backup::files());
     }
     private static function cronLog(int $lines = 40): array
     {
@@ -81,21 +78,20 @@ final class ServerStatus
         $ext = [];
         foreach (['pdo_mysql', 'mbstring', 'zlib', 'sodium', 'openssl', 'curl', 'intl', 'gd', 'zip'] as $e) $ext[$e] = extension_loaded($e);
         $opcache = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
-        $disabled = array_filter(array_map('trim', explode(',', (string)ini_get('disable_functions'))));
         return [
             'version' => App::VERSION, 'time' => App::iso(App::now()), 'env' => App::$config['env'],
             'disk' => ['free' => $free === false ? null : (int)$free, 'total' => $total === false ? null : (int)$total, 'path' => $dir],
             'storage' => [
                 'assets' => self::dirSize($dir . '/assets') + ['db' => (int)App::one('SELECT COALESCE(SUM(bytes),0) n FROM assets')['n'], 'rows' => (int)App::one('SELECT COUNT(*) n FROM assets')['n']],
                 'fontCache' => self::dirSize($dir . '/font-cache'), 'backups' => self::dirSize($dir . '/backups', 2000),
-                'orphans' => (int)App::one('SELECT COUNT(*) n FROM assets a LEFT JOIN project_assets pa ON pa.sha256 = a.sha256 WHERE pa.sha256 IS NULL AND NOT EXISTS (SELECT 1 FROM site_template_assets sa WHERE sa.sha256 = a.sha256) AND NOT EXISTS (SELECT 1 FROM site_fonts sf WHERE sf.sha256 = a.sha256)')['n'],
+                'orphans' => (int)App::one('SELECT COUNT(*) n FROM assets a WHERE ' . Assets::UNUSED)['n'],
             ],
             'database' => self::database(),
             'backups' => array_slice(self::backups(), 0, 20),
             'jobs' => Jobs::all(), 'cronLog' => self::cronLog(),
             'php' => ['version' => PHP_VERSION, 'sapi' => PHP_SAPI, 'memoryLimit' => ini_get('memory_limit'), 'uploadMax' => ini_get('upload_max_filesize'), 'postMax' => ini_get('post_max_size'),
                 'maxExecution' => (int)ini_get('max_execution_time'), 'opcache' => is_array($opcache) && !empty($opcache['opcache_enabled']), 'extensions' => $ext,
-                'execAllowed' => function_exists('exec') && !in_array('exec', $disabled, true), 'openBasedir' => (string)ini_get('open_basedir') !== ''],
+                'openBasedir' => (string)ini_get('open_basedir') !== ''],
             'system' => ['load' => function_exists('sys_getloadavg') ? (@sys_getloadavg() ?: null) : null, 'memory' => self::memory(), 'os' => PHP_OS_FAMILY, 'host' => gethostname() ?: ''],
             'security' => [
                 'failed24h' => (int)App::one('SELECT COUNT(*) n FROM login_attempts WHERE ok = 0 AND at > ?', [$day])['n'],
@@ -126,11 +122,10 @@ final class ServerStatus
         $jobs = [];
         foreach (Jobs::all() as $j) $jobs[$j['name']] = $j;
         $backups = self::backups();
-        $lastBackup = $jobs['backup']['finishedAt'] ?? null;
-        if ($backups) $lastBackup = max((string)$lastBackup, $backups[0]['at']);
+        $lastBackup = $backups[0]['at'] ?? null; // считаем по самим архивам: запуск, который упал, — не копия
         if (!$lastBackup) $w[] = ['level' => 'warn', 'text' => 'Резервных копий пока нет. Включите cron (server-install.sh … --with-cron).', 'section' => 'server'];
         elseif (strtotime($lastBackup) < time() - 36 * 3600) $w[] = ['level' => 'warn', 'text' => 'Последняя резервная копия старше полутора суток.', 'section' => 'server'];
-        if (($jobs['backup']['ok'] ?? null) === false) $w[] = ['level' => 'error', 'text' => 'Последняя резервная копия завершилась ошибкой.', 'section' => 'server'];
+        if (($jobs['backup']['ok'] ?? null) === false) $w[] = ['level' => 'error', 'text' => 'Последняя резервная копия завершилась ошибкой: ' . mb_substr((string)$jobs['backup']['message'], 0, 200), 'section' => 'server'];
         $clean = $jobs['cleanup']['finishedAt'] ?? null;
         if ($clean && strtotime($clean) < time() - 72 * 3600) $w[] = ['level' => 'warn', 'text' => 'Обслуживание (cron) не запускалось больше трёх суток.', 'section' => 'server'];
         $users = (int)(App::one('SELECT COUNT(*) n FROM users')['n'] ?? 0);
@@ -140,6 +135,16 @@ final class ServerStatus
         if ($failed >= 50) $w[] = ['level' => 'warn', 'text' => 'Неудачных попыток входа за сутки: ' . $failed . '. Возможен подбор паролей.', 'section' => 'server'];
         if (Settings::system('maintenance')) $w[] = ['level' => 'info', 'text' => 'Включён режим обслуживания: пользователи не могут сохранять изменения.', 'section' => 'settings'];
         return $w;
+    }
+
+    /* Кнопка «Сделать копию сейчас». */
+    public static function runBackup(): array
+    {
+        Auth::admin();
+        @set_time_limit(0); ignore_user_abort(true);
+        $r = Backup::run();
+        App::audit('maintenance.backup', 'system', '', $r);
+        return ['result' => $r, 'text' => 'Копия готова: ' . Backup::describe($r)];
     }
 
     /* Кнопка «Обслуживание сейчас». */

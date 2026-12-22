@@ -44,9 +44,11 @@ final class Projects
         $hashes = array_values(array_unique($hashes));
         foreach ($hashes as $h) if (!Assets::validSha($h)) throw new HttpError(422, 'Неверная ссылка на файл в проекте.');
         if ($hashes) {
-            $have = array_column(App::all('SELECT sha256 FROM assets WHERE sha256 IN (' . implode(',', array_fill(0, count($hashes), '?')) . ')', $hashes), 'sha256');
-            $missing = array_values(array_diff($hashes, $have));
+            $mime = array_column(App::all('SELECT sha256, mime FROM assets WHERE sha256 IN (' . implode(',', array_fill(0, count($hashes), '?')) . ')', $hashes), 'mime', 'sha256');
+            $missing = array_values(array_diff($hashes, array_keys($mime)));
             if ($missing) throw new HttpError(422, 'Сначала загрузите файлы проекта.', ['missing' => $missing]);
+            // Тип файла — тот, что сервер определил по содержимому, а не тот, что прислали в документе.
+            foreach ($doc['assets'] ?? [] as $k => $a) if (is_array($a) && isset($a['sha256'])) $doc['assets'][$k]['mime'] = $mime[$a['sha256']];
         }
         $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if (strlen($json) > (int)App::$config['max_doc_mb'] * 1024 * 1024) throw new HttpError(413, 'Проект слишком большой.');
@@ -75,8 +77,9 @@ final class Projects
     private static function snapshot(string $id, int $rev, string $json, string $note = '', ?int $authorId = -1, ?string $label = null): void
     {
         if ($authorId === -1) $authorId = isset(App::$user['id']) ? (int)App::$user['id'] : null;
-        App::q('INSERT IGNORE INTO project_revisions (project_id, revision, doc_gz, author_id, author_label, created_at, note) VALUES (?,?,?,?,?,?,?)',
-            [$id, $rev, gzcompress($json, 6), $authorId, $label, App::now(), mb_substr($note, 0, 200)]);
+        $new = App::q('INSERT IGNORE INTO project_revisions (project_id, revision, doc_gz, author_id, author_label, created_at, note) VALUES (?,?,?,?,?,?,?)',
+            [$id, $rev, gzcompress($json, 6), $authorId, $label, App::now(), mb_substr($note, 0, 200)])->rowCount();
+        if ($new) Assets::linkRevision($id, $rev, Assets::hashesIn($json));
         $keep = max(5, (int)App::$config['revisions_keep']);
         $old = App::one('SELECT revision FROM project_revisions WHERE project_id = ? ORDER BY revision DESC LIMIT 1 OFFSET ' . $keep, [$id]);
         if ($old) App::q('DELETE FROM project_revisions WHERE project_id = ? AND revision <= ?', [$id, $old['revision']]);

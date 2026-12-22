@@ -36,7 +36,7 @@
           <div class="ex-block">
             <div class="f"><span>Бумага</span><select name="paper"><option value="a4">А4</option><option value="a3">А3</option><option value="sra3">SRA3 (320×450)</option><option value="card">По размеру макета (1 на лист)</option></select></div>
             <div class="f"><span>Ориентация</span><select name="paperOrientation"><option value="auto">Как больше влезет</option><option value="portrait">Книжная</option><option value="landscape">Альбомная</option></select></div>
-            <div class="f"><span>Поля / зазор</span><div class="row"><input type="number" name="margin" min="0" max="50" step="1" value="${o.margin}"> <input type="number" name="gap" min="0" max="50" step="1" value="${o.gap}"> <span class="muted small">мм</span></div></div>
+            <div class="f"><span>Поля / зазор</span><div class="row"><input type="number" name="margin" min="0" max="50" step="1" value="${XS.esc(o.margin)}"> <input type="number" name="gap" min="0" max="50" step="1" value="${XS.esc(o.gap)}"> <span class="muted small">мм</span></div></div>
             <p class="note">${XS.esc(plan)}</p>
             <p class="muted small">Два принтера, ручной переворот, пакеты по 100 листов, профили и лист совмещения — <button type="button" class="link" data-print-master>мастер печати</button>.</p>
           </div>
@@ -44,8 +44,8 @@
             <label class="check"><input type="checkbox" name="cutMarks" ${o.cutMarks ? 'checked' : ''}> Метки реза</label>
             <label class="check"><input type="checkbox" name="useCopies" ${o.useCopies ? 'checked' : ''}> Учитывать «Экземпляров» у записей</label>
             ${twoSided ? `<div class="f"><span>Оборот</span><select name="duplex"><option value="long">переворот по длинному краю</option><option value="short">по короткому краю</option><option value="none">без зеркалирования</option></select></div>` : ''}
-            <div class="f"><span>Сдвиг лица</span><div class="row"><input type="number" name="offsetX" step="0.1" value="${o.offsetX}" title="X, мм"> <input type="number" name="offsetY" step="0.1" value="${o.offsetY}" title="Y, мм"></div></div>
-            ${twoSided ? `<div class="f"><span>Сдвиг оборота</span><div class="row"><input type="number" name="backOffsetX" step="0.1" value="${o.backOffsetX}"> <input type="number" name="backOffsetY" step="0.1" value="${o.backOffsetY}"></div></div>` : ''}
+            <div class="f"><span>Сдвиг лица</span><div class="row"><input type="number" name="offsetX" step="0.1" value="${XS.esc(o.offsetX)}" title="X, мм"> <input type="number" name="offsetY" step="0.1" value="${XS.esc(o.offsetY)}" title="Y, мм"></div></div>
+            ${twoSided ? `<div class="f"><span>Сдвиг оборота</span><div class="row"><input type="number" name="backOffsetX" step="0.1" value="${XS.esc(o.backOffsetX)}"> <input type="number" name="backOffsetY" step="0.1" value="${XS.esc(o.backOffsetY)}"></div></div>` : ''}
           </div>
         </div></div>` : ''}
 

@@ -322,6 +322,50 @@ const ok = (r, status = 200) => { assert.strictEqual(r.status, status, JSON.stri
   const cl = ok(await a.call('POST', 'v1/admin/maintenance/cleanup'));
   assert.ok(typeof cl.result.sessions === 'number');
   assert.strictEqual(ok(await a.call('GET', 'v1/admin/server')).jobs.find(j => j.name === 'cleanup').ok, true);
+  // Файлы прошлых версий (4.7): обслуживание их не удаляет, доступ к ним — как к самой версии
+  const php = code => execFileSync('php', ['-r', `$p=new PDO(getenv('XS_DB_DSN'),getenv('XS_DB_USER'),getenv('XS_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);` + code], {env}).toString();
+  const px = n => Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), Buffer.alloc(64, n)]);
+  const shaOf = b => crypto.createHash('sha256').update(b).digest('hex');
+  const oldPic = px(1), newPic = px(2), junk = px(3);
+  for (const b of [oldPic, newPic, junk]) ok(await a.call('PUT', 'v1/assets/' + shaOf(b), b, {raw: true}));
+  const vdoc = pic => ({...doc, id: 'doc-ver', assets: {pic: {id: 'pic', name: 'фон', mime: 'image/png"><b>', data: '', sha256: shaOf(pic)}}});
+  ok(await a.call('POST', 'v1/projects', {doc: vdoc(oldPic)}));
+  assert.strictEqual(ok(await a.call('GET', 'v1/projects/doc-ver')).doc.assets.pic.mime, 'image/png', 'тип файла — по содержимому, а не из документа');
+  ok(await a.call('PUT', 'v1/projects/doc-ver', {doc: vdoc(newPic), revision: 1, note: 'другой фон'}));
+  const has = b => fs.existsSync(path.join(storage, 'assets', shaOf(b).slice(0, 2), shaOf(b)));
+  php(`$p->exec("UPDATE assets SET created_at='2020-01-01 00:00:00'");$p->exec("DELETE FROM project_revision_assets");$p->exec("UPDATE project_revisions SET assets_known=0");`); // как после обновления со старой версии
+  ok(await a.call('POST', 'v1/admin/maintenance/cleanup'));
+  assert.ok(has(oldPic) && has(newPic) && !has(junk), 'нужное версиям осталось, лишнее удалено');
+  const vp = new Client(); ok(await a.call('POST', 'v1/admin/users', {login: 'verpeer', password: 'password12'}));
+  ok(await vp.call('POST', 'v1/auth/login', {login: 'verpeer', password: 'password12'}));
+  ok(await vp.call('GET', 'v1/assets/' + shaOf(oldPic)), 404);
+  ok(await a.call('POST', 'v1/projects/doc-ver/shares', {login: 'verpeer', permission: 'view'}));
+  assert.strictEqual(ok(await vp.call('GET', 'v1/assets/' + shaOf(oldPic))).length, oldPic.length);
+  ok(await a.call('PUT', 'v1/projects/doc-ver', {doc: ok(await a.call('GET', 'v1/projects/doc-ver/revisions/1')).doc, revision: 2, note: 'возврат'})); // раньше — 422 «нет файлов»
+
+  // Резервная копия (4.7): без внешних программ (PATH пуст), архив открывается tar, база восстанавливается один в один
+  ok(await vp.call('POST', 'v1/admin/maintenance/backup', {}), 403);
+  const phpBin = execFileSync('php', ['-r', 'echo PHP_BINARY;']).toString();
+  const cli = execFileSync(phpBin, [path.join(root, 'server/bin/backup.php')], {env: {...env, PATH: '/nonexistent'}}).toString();
+  assert.match(cli, /Готово: xsatsu-/);
+  const arch = path.join(storage, 'backups', fs.readdirSync(path.join(storage, 'backups')).find(f => f.endsWith('.tar.gz')));
+  const un = fs.mkdtempSync(path.join(os.tmpdir(), 'xs-restore-'));
+  execFileSync('tar', ['-xzf', arch, '-C', un]);
+  assert.ok(fs.readFileSync(path.join(un, 'assets', shaOf(oldPic).slice(0, 2), shaOf(oldPic))).equals(oldPic));
+  const sums = () => php(`foreach($p->query("SELECT table_name FROM information_schema.TABLES WHERE table_schema=DATABASE() AND table_name<>'server_jobs' ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN) as $t){$rows=array_map('serialize',$p->query("SELECT * FROM \`$t\`")->fetchAll(PDO::FETCH_NUM));sort($rows);echo $t,' ',count($rows),' ',md5(implode($rows)),' ',md5($p->query("SHOW CREATE TABLE \`$t\`")->fetch(PDO::FETCH_NUM)[1]),"\n";}`);
+  const before = sums();
+  php(`$p->exec('SET FOREIGN_KEY_CHECKS=0');$p->exec('DELETE FROM projects');$p->exec('DROP TABLE settings');`);
+  assert.notStrictEqual(sums(), before);
+  php(`$s=$p->query(file_get_contents('${path.join(un, fs.readdirSync(un).find(f => f.endsWith('.sql')))}'));while($s->nextRowset());`);
+  assert.strictEqual(sums(), before, 'база после восстановления отличается');
+  assert.ok(before.split('\n').length > 15);
+  fs.rmSync(un, {recursive: true, force: true});
+  const bk = ok(await a.call('POST', 'v1/admin/maintenance/backup', {}));
+  assert.strictEqual(bk.result.damaged, 0); assert.ok(bk.result.files >= 2);
+  const s47 = ok(await a.call('GET', 'v1/admin/server'));
+  assert.strictEqual(s47.jobs.find(j => j.name === 'backup').ok, true); assert.ok(s47.backups.length >= 1 && s47.backups[0].bytes > 1000);
+  assert.ok(!s47.warnings.some(w => /копи/.test(w.text)), JSON.stringify(s47.warnings));
+  assert.deepStrictEqual(fs.readdirSync(path.join(storage, 'backups')).filter(f => !f.endsWith('.tar.gz')), [], 'временных файлов не остаётся');
   // Режим обслуживания: пользователь не сохраняет, админ — да
   const p2 = new Client();
   ok(await p2.call('POST', 'v1/auth/login', {login: 'petr', password: created2.created.password}));

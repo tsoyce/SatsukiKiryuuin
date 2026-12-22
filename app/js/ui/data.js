@@ -59,7 +59,7 @@
         card.className = 'asset-card';
         const title = asset ? XS.esc(asset.name) : isUrl ? (st.error ? 'ссылка не скачалась' : 'скачиваем по ссылке…') : v ? XS.esc(v) + ' (нет файла)' : 'нет картинки';
         const sub = isUrl ? `<span class="muted small" title="${XS.esc(v)}">${st.error ? XS.esc(st.error) : 'по ссылке · копия хранится в проекте'}</span>` : '';
-        card.innerHTML = (asset && asset.data && !XS.Assets.isPdf(asset) ? `<img src="${asset.data}" alt="">` : '<div class="pdf">' + (asset ? 'PDF' : '—') + '</div>') +
+        card.innerHTML = (asset && asset.data && !XS.Assets.isPdf(asset) ? `<img src="${XS.esc(asset.data)}" alt="">` : '<div class="pdf">' + (asset ? 'PDF' : '—') + '</div>') +
           `<div class="meta"><b>${title}</b>${sub}</div><span class="asset-acts"><button class="btn small" type="button" data-pick>Файл…</button><button class="btn small" type="button" data-url title="Скачать картинку по ссылке и сохранить в проекте">Ссылка…</button>${v ? `<button class="btn small" type="button" data-clear title="Убрать картинку из записи">${XS.Icons.icon('close', 12)}</button>` : ''}</span>`;
         card.querySelector('[data-pick]').onclick = () => pickImage(row, col);
         card.querySelector('[data-url]').onclick = UI.safe(() => UI.Photos.fromUrl(row, col));

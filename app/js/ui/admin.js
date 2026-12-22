@@ -166,7 +166,7 @@
     'project.share': 'Открыт доступ', 'project.share.update': 'Изменён доступ', 'project.unshare': 'Доступ отозван', 'project.link': 'Гостевая ссылка', 'project.version': 'Сохранена версия',
     'project.transfer': 'Проект передан', 'form.create': 'Анкета создана', 'form.delete': 'Анкета удалена', 'form.close': 'Анкета закрыта', 'form.open': 'Анкета открыта',
     'user.create': 'Новый пользователь', 'user.update': 'Изменён пользователь', 'user.reset': 'Временный пароль', 'user.sessions': 'Завершены сеансы', 'user.delete': 'Удалён пользователь',
-    'invite.create': 'Приглашение', 'invite.revoke': 'Приглашение отозвано', 'audit.export': 'Выгрузка журнала', 'maintenance.cleanup': 'Обслуживание',
+    'invite.create': 'Приглашение', 'invite.revoke': 'Приглашение отозвано', 'audit.export': 'Выгрузка журнала', 'maintenance.cleanup': 'Обслуживание', 'maintenance.backup': 'Резервная копия',
     'link.revoke': 'Ссылка отозвана', 'link.update': 'Ссылка изменена', 'template.publish': 'Шаблон сайта', 'template.update': 'Шаблон изменён', 'template.delete': 'Шаблон удалён',
     'font.add': 'Шрифт сайта', 'font.delete': 'Шрифт сайта удалён',
     'sso.install': 'TSOY ID: установка', 'sso.link': 'TSOY ID: связан аккаунт', 'sso.role': 'TSOY ID: права', 'sso.event': 'TSOY ID: событие', 'sso.secret': 'TSOY ID: новый секрет', 'sso.off': 'TSOY ID: отключён', 'sso.only': 'TSOY ID: вход только через него',
@@ -274,8 +274,12 @@
     const job = j => `<li class="adm-job ${j.ok === false ? 'bad' : j.ok ? 'good' : ''}">${I(j.ok === false ? 'warn' : j.ok ? 'check' : 'history', 16)}<div><b>${esc(j.title)}</b>
       <small class="muted">${j.finishedAt ? 'последний раз ' + esc(H.ago(j.finishedAt)) + ' (' + esc(H.date(j.finishedAt)) + ')' : 'ещё не запускалось'}</small>${j.message ? `<small>${esc(j.message)}</small>` : ''}</div></li>`;
     const sec = s.security;
-    ctx.actions.innerHTML = `<button class="btn" data-refresh>${I('restore', 15)}Обновить</button><button class="btn primary" data-cleanup>${I('sparkle', 15)}Обслуживание сейчас</button>`;
+    ctx.actions.innerHTML = `<button class="btn" data-refresh>${I('restore', 15)}Обновить</button><button class="btn" data-backup>${I('cloud', 15)}Сделать копию</button><button class="btn primary" data-cleanup>${I('sparkle', 15)}Обслуживание сейчас</button>`;
     ctx.actions.querySelector('[data-refresh]').onclick = () => ctx.reload();
+    ctx.actions.querySelector('[data-backup]').onclick = UI.safe(async () => {
+      const r = await UI.busy('Делаем резервную копию…', () => XS.Api.call('POST', 'v1/admin/maintenance/backup', {}, {timeout: 600000}));
+      UI.toast(r.text, false, {seal: true}); ctx.reload();
+    });
     ctx.actions.querySelector('[data-cleanup]').onclick = UI.safe(async () => {
       if (!await H.confirm('Очистить корзину старше срока, просроченные сеансы, ненужные файлы и старые записи журнала? Обычно это делает cron раз в сутки.', {ok: 'Запустить'})) return;
       const r = await UI.busy('Обслуживание…', () => H.api('POST', 'v1/admin/maintenance/cleanup'));
@@ -296,7 +300,7 @@
         <section class="adm-card"><h3>${I('cloud', 16)}Резервные копии</h3>
           ${s.backups.length ? `<div class="adm-big">${esc(H.ago(s.backups[0].at))} <small class="muted">последняя · ${H.bytes(s.backups[0].bytes)}</small></div>
             <details class="adm-details"><summary>Все копии (${s.backups.length})</summary><ul class="adm-list">${s.backups.map(b => `<li><code>${esc(b.name)}</code><span class="muted">${H.bytes(b.bytes)} · ${esc(H.date(b.at))}</span></li>`).join('')}</ul></details>`
-            : '<p class="muted">Копий пока нет. Ночная копия включается при установке: <code>server-install.sh … --with-cron</code>.</p>'}
+            : '<p class="muted">Копий пока нет. Сделайте первую кнопкой «Сделать копию»; ночную включает <code>server-install.sh … --with-cron</code>.</p>'}
           <p class="muted small">Копии лежат на этом же сервере (storage/backups, 14 дней). Для надёжности их стоит забирать на другой компьютер.</p>
         </section>
       </div>
@@ -313,7 +317,7 @@
       <div class="adm-grid2">
         <section class="adm-card"><h3>${I('settings', 16)}PHP</h3>
           ${kv([['Версия', esc(s.php.version) + ' · ' + esc(s.php.sapi)], ['Память', esc(s.php.memoryLimit)], ['Загрузка файла / запроса', esc(s.php.uploadMax) + ' / ' + esc(s.php.postMax)], ['Время на запрос', s.php.maxExecution ? s.php.maxExecution + ' с' : 'без предела'],
-            ['OPcache', s.php.opcache ? H.chip('включён', 'good') : H.chip('выключен', 'warn')], ['Резервная копия из админки', s.php.execAllowed ? 'возможна' : 'нет (exec отключён)']])}
+            ['OPcache', s.php.opcache ? H.chip('включён', 'good') : H.chip('выключен', 'warn')]])}
           <div class="adm-chips">${Object.entries(s.php.extensions).map(([k, v]) => H.chip(k, v ? 'good' : 'off')).join('')}</div>
         </section>
         <section class="adm-card"><h3>${I('monitor', 16)}Система и пределы</h3>

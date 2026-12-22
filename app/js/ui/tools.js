@@ -8,7 +8,7 @@
   let tab = 'replace';
 
   const textCols = () => S.doc.data.columns.filter(c => c.type !== 'image');
-  const colOptions = (cols, sel) => cols.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${XS.esc(c.name)}</option>`).join('');
+  const colOptions = (cols, sel) => cols.map(c => `<option value="${XS.esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${XS.esc(c.name)}</option>`).join('');
 
   function open(which) {
     if (!S.doc) return;

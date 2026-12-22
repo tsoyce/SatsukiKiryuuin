@@ -16,7 +16,7 @@ final class HttpError extends \RuntimeException
 
 final class App
 {
-    public const VERSION = '4.6.0';
+    public const VERSION = '4.7.0';
     public static array $config = [];
     private static ?PDO $pdo = null;
     public static ?array $user = null;        // текущий пользователь (после Auth::current)
@@ -53,20 +53,25 @@ final class App
     public static function db(): PDO
     {
         if (!self::$pdo) {
-            $c = self::$config['db'];
-            if (!$c['dsn']) throw new HttpError(503, 'Сервер не настроен: нет подключения к базе (config.php).');
-            try {
-                self::$pdo = new PDO($c['dsn'], $c['user'], $c['password'], [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                    PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_STRINGIFY_FETCHES => false,
-                ]);
-                self::$pdo->exec("SET time_zone = '+00:00', NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
-            } catch (\PDOException $e) {
+            try { self::$pdo = self::connect(); }
+            catch (\PDOException $e) {
                 error_log('XSatsu DB: ' . $e->getMessage());
                 throw new HttpError(503, 'База данных недоступна.');
             }
         }
         return self::$pdo;
+    }
+    /* Новое соединение с базой (резервной копии нужно своё). */
+    public static function connect(array $options = []): PDO
+    {
+        $c = self::$config['db'];
+        if (!$c['dsn']) throw new HttpError(503, 'Сервер не настроен: нет подключения к базе (config.php).');
+        $pdo = new PDO($c['dsn'], $c['user'], $c['password'], $options + [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_STRINGIFY_FETCHES => false,
+        ]);
+        $pdo->exec("SET time_zone = '+00:00', NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
+        return $pdo;
     }
     public static function setDb(?PDO $pdo): void { self::$pdo = $pdo; }
 

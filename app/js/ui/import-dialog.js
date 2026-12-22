@@ -55,7 +55,7 @@
   function targetOptions(c) {
     const cols = S.doc.data.columns;
     const taken = new Set(state.plan.columns.filter(o => o !== c).map(o => o.target));
-    return cols.map(col => `<option value="${col.id}" ${c.target === col.id ? 'selected' : ''}>${XS.esc(col.name)}${col.type === 'image' ? ' (картинка)' : ''}${taken.has(col.id) ? ' · уже занят' : ''}</option>`).join('')
+    return cols.map(col => `<option value="${XS.esc(col.id)}" ${c.target === col.id ? 'selected' : ''}>${XS.esc(col.name)}${col.type === 'image' ? ' (картинка)' : ''}${taken.has(col.id) ? ' · уже занят' : ''}</option>`).join('')
       + `<option value="new" ${c.target === 'new' ? 'selected' : ''}>＋ новый столбец</option>`
       + `<option value="${IM().COPIES}" ${c.target === IM().COPIES ? 'selected' : ''}>Экз. (сколько печатать)</option>`
       + `<option value="skip" ${c.target === 'skip' ? 'selected' : ''}>— не загружать —</option>`;
@@ -88,7 +88,7 @@
     map.querySelectorAll('[data-n]').forEach(inp => { inp.oninput = () => { p.columns[+inp.dataset.n].newName = inp.value; summary(); }; });
 
     const keyCols = p.columns.filter(c => c.target !== 'skip' && c.target !== 'new' && c.target !== IM().COPIES).map(c => S.doc.data.columns.find(x => x.id === c.target)).filter(c => c && c.type !== 'image');
-    const keySel = `<select data-key>${keyCols.map(c => `<option value="${c.id}" ${c.id === p.key ? 'selected' : ''}>${XS.esc(c.name)}</option>`).join('') || '<option value="">нет общих столбцов</option>'}</select>`;
+    const keySel = `<select data-key>${keyCols.map(c => `<option value="${XS.esc(c.id)}" ${c.id === p.key ? 'selected' : ''}>${XS.esc(c.name)}</option>`).join('') || '<option value="">нет общих столбцов</option>'}</select>`;
     const modes = dlg.querySelector('[data-modes]');
     modes.innerHTML = MODES.map(([id, label, hint]) => {
       const disabled = (id === 'update' && !keyCols.length) || ((id === 'update' || id === 'fill') && !S.doc.data.rows.length);

@@ -32,13 +32,13 @@
     const v = getValue(row, col);
     if (col.type === 'image' && /^asset:/.test(v)) {
       const a = S.doc.assets[v.slice(6)];
-      if (a && a.data && !XS.Assets.isPdf(a)) return `<img src="${a.data}" alt="">`;
+      if (a && a.data && !XS.Assets.isPdf(a)) return `<img src="${XS.esc(a.data)}" alt="">`;
       return XS.esc(a ? a.name : v);
     }
     if (col.type === 'image' && XS.RemoteImages?.isUrl(v)) {
       // ссылка остаётся в ячейке, а рисуется копия из проекта
       const st = UI.Photos.urlStatus(v);
-      if (st.asset?.data) return `<img src="${st.asset.data}" alt="" title="${XS.esc(v)}">`;
+      if (st.asset?.data) return `<img src="${XS.esc(st.asset.data)}" alt="" title="${XS.esc(v)}">`;
       return `<span class="${st.error ? 'cell-bad' : 'muted'}" title="${XS.esc(st.error || v)}">${st.error ? '⚠ ' : '… '}${XS.esc(v.replace(/^https?:\/\//, '').slice(0, 30))}</span>`;
     }
     return XS.esc(v);
@@ -53,10 +53,10 @@
     const head = `<thead><tr><th class="corner" data-corner title="Выделить всё (Ctrl+A)"><input type="checkbox" class="row-check" data-all ${allChecked ? 'checked' : ''} title="Отметить все записи"></th>`
       + cs.map((c, ci) => c.id === COPIES
         ? `<th class="colh copies" data-ch="${ci}" title="Сколько экземпляров печатать">Экз.</th>`
-        : `<th class="colh" data-ch="${ci}"><div class="colh-in"><span class="col-grip" data-grip="${ci}" title="Перетащите, чтобы переставить столбец">${XS.Icons.icon('grip', 14)}</span><input type="text" class="col-name" data-col="${c.id}" value="${XS.esc(c.name)}" title="Название столбца = имя поля {…}" spellcheck="false">`
-          + `<select data-type="${c.id}" title="Тип столбца"><option value="text">текст</option><option value="image" ${c.type === 'image' ? 'selected' : ''}>картинка</option></select>`
-          + `<button type="button" class="col-del" data-del="${c.id}" title="Удалить столбец">${XS.Icons.icon('close', 13)}</button></div></th>`).join('') + '</tr></thead>';
-    const body = rs.map((r, ri) => `<tr data-ri="${ri}"><th class="rowh" data-rh="${ri}"><input type="checkbox" class="row-check" data-sel="${r.id}" ${S.selectedRows.has(r.id) ? 'checked' : ''}><span>${ri + 1}</span></th>`
+        : `<th class="colh" data-ch="${ci}"><div class="colh-in"><span class="col-grip" data-grip="${ci}" title="Перетащите, чтобы переставить столбец">${XS.Icons.icon('grip', 14)}</span><input type="text" class="col-name" data-col="${XS.esc(c.id)}" value="${XS.esc(c.name)}" title="Название столбца = имя поля {…}" spellcheck="false">`
+          + `<select data-type="${XS.esc(c.id)}" title="Тип столбца"><option value="text">текст</option><option value="image" ${c.type === 'image' ? 'selected' : ''}>картинка</option></select>`
+          + `<button type="button" class="col-del" data-del="${XS.esc(c.id)}" title="Удалить столбец">${XS.Icons.icon('close', 13)}</button></div></th>`).join('') + '</tr></thead>';
+    const body = rs.map((r, ri) => `<tr data-ri="${ri}"><th class="rowh" data-rh="${ri}"><input type="checkbox" class="row-check" data-sel="${XS.esc(r.id)}" ${S.selectedRows.has(r.id) ? 'checked' : ''}><span>${ri + 1}</span></th>`
       + cs.map((c, ci) => `<td data-c="${ci}" class="${c.type === 'image' ? 'img' : c.id === COPIES ? 'num' : ''}">${display(r, c)}</td>`).join('') + '</tr>').join('');
     const ghost = `<tr data-ri="${rs.length}" class="ghost"><th class="rowh" data-rh="${rs.length}" title="Новая запись: начните печатать или вставьте (Ctrl+V)">${XS.Icons.icon('plus', 12)}</th>${cs.map((c, ci) => `<td data-c="${ci}" class="${c.id === COPIES ? 'num' : ''}">${ci === 0 && !rs.length ? '<span class="muted">Записей нет — начните печатать или вставьте таблицу из Excel (Ctrl+V)</span>' : ''}</td>`).join('')}</tr>`;
     t.innerHTML = head + '<tbody>' + body + ghost + '</tbody>';

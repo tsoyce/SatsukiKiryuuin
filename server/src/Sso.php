@@ -128,10 +128,11 @@ final class Sso
         catch (HttpError $e) { return self::fail($e->getMessage(), $back); }
         Auth::startSession($user, isset($claims['sid']) ? substr((string)$claims['sid'], 0, 64) : null, (string)$tokens['id_token']);
         App::audit('login', 'user', (string)$user['id'], ['via' => 'sso']);
-        self::redirect($back);
+        self::redirect(self::$passwordDropped ? self::withParam($back, 'sso_linked', '1') : $back);
         return null;
     }
 
+    private static bool $passwordDropped = false;
     /** Найти своего пользователя по claims или завести (integration.md §3, шаг 4). */
     public static function findOrCreate(array $claims, array $c): array
     {
@@ -162,7 +163,15 @@ final class Sso
         }
         if ($u && $linked) {
             App::q('UPDATE users SET sso_sub = ? WHERE id = ?', [$sub, $u['id']]);
-            App::audit('sso.link', 'user', (string)$u['id'], ['by' => $linked]);
+            /* v4.7: почту и логин на сайте человек вписывает сам, их никто не подтверждал. Значит, учётную запись мог завести
+               и другой — с чужим адресом. Хозяина адреса назвал провайдер, поэтому прежний пароль и открытые сеансы гасим:
+               дальше сюда входит только он. Администратору пароль оставляем — это запасной вход, а права у него и так есть. */
+            if ($u['role'] !== 'admin') {
+                App::q('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [Auth::hash(App::token(32)), $u['id']]);
+                App::q('DELETE FROM sessions WHERE user_id = ?', [$u['id']]);
+                self::$passwordDropped = true;
+            }
+            App::audit('sso.link', 'user', (string)$u['id'], ['by' => $linked] + (self::$passwordDropped ? ['password' => 'reset'] : []));
         }
         if (!$u) {
             $login = self::freeLogin($username !== '' ? $username : ($email ? explode('@', $email)[0] : 'user'));
@@ -293,7 +302,12 @@ final class Sso
         $msg = [];
         $owner = null;
         if ($issuer === '') $msg[] = ['fail', 'Адрес провайдера входа не задан в config.php (sso.issuer).'];
-        elseif ($ticket !== '') {
+        /* v4.7: мост меняет только администратор Студии и только нажатием кнопки. Раньше хватало открыть адрес с билетом —
+           без входа, а ссылку можно было подсунуть. Код ссылки не теряется: после входа возвращаемся сюда же. */
+        $admin = (Auth::current()['role'] ?? '') === 'admin';
+        if ($issuer !== '' && !$admin) return self::installLogin($ticket);
+        $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'; // CSRF-токен формы проверен в Auth::checkWriteRequest
+        if ($issuer !== '' && $ticket !== '' && $post) {
             try {
                 $owner = self::redeem($ticket);
                 $msg[] = ['ok', 'Реквизиты получены: вход через ' . self::appName() . ' включён.'];
@@ -312,15 +326,35 @@ final class Sso
             if ($owner) $body .= '<p>Владелец установки — <b>' . $h($owner['name'] ?? $owner['login'] ?? '') . '</b>. Войдите: если на сайте уже есть ваша учётная запись (тот же логин или почта), вход свяжется с ней.</p>';
             $body .= '<p><a class="btn" href="login.php">Войти через ' . $app . '</a> <a href="../">На главную</a></p>';
         }
-        if ($ticket === '' || !$c) $body .= '<form method="post"><p>Откройте здесь ссылку установки из карточки портала в ' . $app . ' или вставьте её целиком:</p><input type="text" name="ticket" placeholder="https://…/sso/install.php?ticket=…" autocomplete="off"><p><button class="btn">Подключить</button></p></form>';
-        http_response_code(200);
+        $csrf = '<input type="hidden" name="csrf" value="' . $h(App::$session['csrf'] ?? '') . '">';
+        if ($ticket !== '' && !$post) $body = '<form method="post" action="?">' . $csrf . '<input type="hidden" name="ticket" value="' . $h($ticket) . '"><p>' . ($c ? 'Сайт уже подключён. Заменить реквизиты входа на те, что выдаст ' : 'Подключить сайт к ')
+            . '<b>' . $h($issuer) . '</b>?</p><p><button class="btn">' . ($c ? 'Заменить' : 'Подключить') . '</button> <a href="../">Отмена</a></p></form>';
+        elseif ($issuer !== '' && !$owner) $body .= '<form method="post" action="?">' . $csrf . '<p>Откройте здесь ссылку установки из карточки портала в ' . $app . ' или вставьте её целиком:</p><input type="text" name="ticket" placeholder="https://…/sso/install.php?ticket=…" autocomplete="off"><p><button class="btn">Подключить</button></p></form>';
+        self::page($app, $body);
+        return null;
+    }
+    /* Гостю и обычному пользователю: войти администратором и вернуться к этой же ссылке. */
+    private static function installLogin(string $ticket): ?array
+    {
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES);
+        $app = $h(self::appName());
+        $here = '/sso/install.php' . ($ticket !== '' ? '?ticket=' . rawurlencode($ticket) : '');
+        $body = '<p>Подключить вход может только администратор Студии. Войдите и вернитесь на эту страницу.</p><p>'
+            . (self::ready() ? '<a class="btn" href="login.php?back=' . $h(rawurlencode($here)) . '">Войти через ' . $app . '</a> ' : '')
+            . '<a' . (self::ready() ? '' : ' class="btn"') . ' href="../#/login" target="_blank" rel="noopener">Войти паролем</a> <a href="' . $h($here) . '">Я вошёл</a></p>';
+        self::page($app, $body, 403);
+        return null;
+    }
+    private static function page(string $app, string $body, int $status = 200): void
+    {
+        http_response_code($status);
         header('Content-Type: text/html; charset=utf-8');
+        header('X-Frame-Options: DENY');
         header('X-Content-Type-Options: nosniff');
-        header('Referrer-Policy: no-referrer');
+        header('Referrer-Policy: same-origin'); // не no-referrer: с ним браузер шлёт у формы Origin: null
         echo '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Вход через ' . $app . ' — установка</title>'
             . '<style>body{font:15px/1.55 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 20px;color:#111}.ok{color:#15803d}.fail{color:#b91c1c}input{width:100%;padding:9px;border:1px solid #ccd;border-radius:8px;font:inherit}.btn{display:inline-block;padding:8px 16px;border-radius:8px;background:#7a1f2b;color:#fff;text-decoration:none;border:0;font:inherit;cursor:pointer}</style></head>'
             . '<body><h1>Вход через ' . $app . '</h1>' . $body . '</body></html>';
-        return null;
     }
 
     /** Обменять билет установки на реквизиты и сохранить их. Возвращает владельца установки (или null). Одна точка для
@@ -452,11 +486,14 @@ final class Sso
     /** Ошибка входа: обратно в Студию, текст покажет она. */
     private static function fail(string $message, string $back = '/'): ?array
     {
-        $sep = str_contains($back, '?') ? '&' : '?';
-        $hash = '';
-        if (($p = strpos($back, '#')) !== false) { $hash = substr($back, $p); $back = substr($back, 0, $p); }
-        self::redirect($back . $sep . 'sso_error=' . rawurlencode($message) . $hash);
+        self::redirect(self::withParam($back, 'sso_error', $message));
         return null;
+    }
+    private static function withParam(string $url, string $key, string $value): string
+    {
+        $hash = '';
+        if (($p = strpos($url, '#')) !== false) { $hash = substr($url, $p); $url = substr($url, 0, $p); }
+        return $url . (str_contains($url, '?') ? '&' : '?') . $key . '=' . rawurlencode($value) . $hash;
     }
     /** Только свой путь: «/…», не «//host» и не «/\host». */
     public static function safeBack(string $back): string
