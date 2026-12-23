@@ -196,7 +196,7 @@
       else if (a === 'admin') location.hash = '#/admin';
       else if (a === 'theme') UI.Prefs.set({theme: isDark() ? 'light' : 'dark'});
       else if (a === 'keys') UI.Keys.help();
-      else if (a === 'whatsNew') UI.WhatsNew?.open(true);
+      else if (a === 'whatsNew') UI.WhatsNew?.open();
       else UI.Settings.open(a === 'account' ? 'account' : undefined);
     });
   }
@@ -281,7 +281,7 @@
         await UI.flush(); await XS.Store.remote.saveVersion(S.doc.id, 'До возврата к №' + b.dataset.restore);
         const old = await UI.busy('Загружаем версию…', () => XS.Store.remote.revision(S.doc.id, b.dataset.restore));
         S.history.record(S.doc); old.id = S.doc.id; S.doc = old; UI.changed(); UI.Stage.fit();
-        $('versionsDialog').close(); UI.toast('Проект возвращён к версии №' + b.dataset.restore + '. Отменить — Ctrl+Z.');
+        $('versionsDialog').close(); UI.toast('Проект возвращён к версии №' + b.dataset.restore + '.' + UI.undoHint());
       }); });
       body.querySelectorAll('[data-copy]').forEach(b => { b.onclick = UI.safe(async () => {
         const old = await UI.busy('Загружаем версию…', () => XS.Store.remote.revision(S.doc.id, b.dataset.copy));

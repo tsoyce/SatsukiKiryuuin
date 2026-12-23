@@ -198,7 +198,7 @@
     dlg.close();
     if ($('tableDialog').open) UI.Sheet.render();
     const linked = S.doc.sides.some(s => s.elements.some(e => e.type === 'image' && XS.key(e.src) === XS.key('{' + (S.doc.data.columns.find(c => c.id === colId)?.name || '') + '}')));
-    UI.toast('Разложено фото: ' + n + '.' + (linked ? '' : ' В макете: картинка → «Источник: из столбца» → этот столбец.') + ' Отменить — Ctrl+Z.');
+    UI.toast('Разложено фото: ' + n + '.' + (linked ? '' : ' В макете: картинка → «Источник: из столбца» → этот столбец.') + UI.undoHint());
   }
 
   function open(files) {

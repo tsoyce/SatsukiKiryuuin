@@ -28,7 +28,7 @@
 
   /* ---------- найти и заменить ---------- */
   function renderReplace(body) {
-    body.innerHTML = `<p class="note">Заменяет текст в таблице записей и/или в текстах макета (включая поля в фигурных скобках, QR и штрихкоды). Отменяется Ctrl+Z.</p>
+    body.innerHTML = `<p class="note">Заменяет текст в таблице записей и/или в текстах макета (включая поля в фигурных скобках, QR и штрихкоды).${UI.undoHint()}</p>
       <label class="f wide"><span>Найти</span><input type="text" id="trFind" placeholder="например, ТюмГУ"></label>
       <label class="f wide"><span>Заменить на</span><input type="text" id="trRepl" placeholder="Тюменский государственный университет"></label>
       <div class="row-form-inline">

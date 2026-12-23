@@ -18,6 +18,9 @@ final class Settings
             'defaultQuotaMb' => [0, fn($v) => is_int($v) && $v >= 0 && $v <= 1000000], // место на пользователя, МБ; 0 — без ограничения
             'maintenance' => [false, 'is_bool'],                // режим обслуживания: менять данные может только админ
             'maintenanceText' => ['', fn($v) => is_string($v) && mb_strlen($v) <= 300],
+            // Анкета гостя (4.9): кому человек даёт согласие и где лежит политика. Пусто — в анкете просто нет этой строки.
+            'dataOperator' => ['', fn($v) => is_string($v) && mb_strlen($v) <= 200],
+            'privacyUrl' => ['', fn($v) => is_string($v) && ($v === '' || (mb_strlen($v) <= 500 && preg_match('~^https?://[^\s"<>]+$~iu', $v)))],
             'auditDays' => [365, fn($v) => is_int($v) && $v >= 0 && $v <= 3650], // сколько хранить журнал; 0 — бессрочно
         ];
     }

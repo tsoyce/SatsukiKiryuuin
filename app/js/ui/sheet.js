@@ -58,7 +58,7 @@
           + `<button type="button" class="col-del" data-del="${XS.esc(c.id)}" title="Удалить столбец">${XS.Icons.icon('close', 13)}</button></div></th>`).join('') + '</tr></thead>';
     const body = rs.map((r, ri) => `<tr data-ri="${ri}"><th class="rowh" data-rh="${ri}"><input type="checkbox" class="row-check" data-sel="${XS.esc(r.id)}" ${S.selectedRows.has(r.id) ? 'checked' : ''}><span>${ri + 1}</span></th>`
       + cs.map((c, ci) => `<td data-c="${ci}" class="${c.type === 'image' ? 'img' : c.id === COPIES ? 'num' : ''}">${display(r, c)}</td>`).join('') + '</tr>').join('');
-    const ghost = `<tr data-ri="${rs.length}" class="ghost"><th class="rowh" data-rh="${rs.length}" title="Новая запись: начните печатать или вставьте (Ctrl+V)">${XS.Icons.icon('plus', 12)}</th>${cs.map((c, ci) => `<td data-c="${ci}" class="${c.id === COPIES ? 'num' : ''}">${ci === 0 && !rs.length ? '<span class="muted">Записей нет — начните печатать или вставьте таблицу из Excel (Ctrl+V)</span>' : ''}</td>`).join('')}</tr>`;
+    const ghost = `<tr data-ri="${rs.length}" class="ghost"><th class="rowh" data-rh="${rs.length}" title="Новая запись: начните печатать или вставьте (Ctrl+V)">${XS.Icons.icon('plus', 12)}</th>${cs.map((c, ci) => `<td data-c="${ci}" class="${c.id === COPIES ? 'num' : ''}">${ci === 0 && !rs.length ? '<span class="muted">' + (UI.touch() ? 'Записей нет — нажмите «Запись» или «Импорт»' : 'Записей нет — начните печатать или вставьте таблицу из Excel (Ctrl+V)') + '</span>' : ''}</td>`).join('')}</tr>`;
     t.innerHTML = head + '<tbody>' + body + ghost + '</tbody>';
     paint();
   }
@@ -192,7 +192,7 @@
       });
       sel = {r0: b.top, c0: b.left, r1: b.top + data.length - 1, c1: Math.min(cs.length - 1, b.left + width - 1)};
     });
-    UI.toast('Вставлено: ' + data.length + ' × ' + Math.max(...data.map(l => l.length)) + (added ? ', новых записей: ' + added : '') + (newCols ? ', новых столбцов: ' + newCols : '') + '. Отменить — Ctrl+Z.');
+    UI.toast('Вставлено: ' + data.length + ' × ' + Math.max(...data.map(l => l.length)) + (added ? ', новых записей: ' + added : '') + (newCols ? ', новых столбцов: ' + newCols : '') + '.' + UI.undoHint());
   }
 
   /* ---------- правка ячейки ---------- */

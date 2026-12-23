@@ -168,7 +168,9 @@ const ok = (r, status = 200) => { assert.strictEqual(r.status, status, JSON.stri
   ok(await anon.call('POST', 'v1/f/' + fc.token, {answers: {Email: 'x@y.ru'}}), 422);
   ok(await anon.call('POST', 'v1/f/' + fc.token, {answers: {'ФИО': 'Гость', Email: 'bad'}}), 422);
   ok(await anon.call('POST', 'v1/f/' + fc.token, {answers: {'ФИО': 'Гость', 'Секция': 'C'}}), 422);
-  ok(await anon.call('POST', 'v1/f/' + fc.token, {answers: {'ФИО': 'Петрова Анна', Email: 'anna@example.com', 'Секция': 'B', 'Лишнее': 'x'}}));
+  // Без согласия на обработку данных ответ не принимаем (4.9); политика и организация — из настроек сайта
+  assert.strictEqual(ok(await anon.call('POST', 'v1/f/' + fc.token, {answers: {'ФИО': 'Петрова Анна', Email: 'anna@example.com', 'Секция': 'B'}}), 422).field, 'consent');
+  ok(await anon.call('POST', 'v1/f/' + fc.token, {answers: {'ФИО': 'Петрова Анна', Email: 'anna@example.com', 'Секция': 'B', 'Лишнее': 'x'}, consent: true}));
   ok(await anon.call('POST', 'v1/f/' + fc.token, {answers: {'ФИО': 'Бот'}, website: 'spam'})); // ловушка: «принято», но не сохранено
   ok(await b.call('GET', 'v1/projects/doc-test-1/forms/' + form.id + '/responses'), 404);
   let resp = ok(await a.call('GET', 'v1/projects/doc-test-1/forms/' + form.id + '/responses&pending=1')).responses;
@@ -387,7 +389,7 @@ const ok = (r, status = 200) => { assert.strictEqual(r.status, status, JSON.stri
   ok(await a.call('PUT', 'v1/projects/doc-test-1', {doc: {...cur.doc, sides: [{id: 'front', elements: [], groups: []}], assets: {}, fonts: [], data: {columns: [{id: 'c1', name: 'ФИО'}], rows: [{id: 'r1', cells: {}}, {id: 'r2', cells: {c1: 5}}]}}, revision: cur.revision}));
   // Права на анкету: при просмотре видно анкету, но не ответы (4.8)
   const ff = ok(await a.call('POST', 'v1/projects/doc-test-1/forms', {fields: [{column: 'ФИО', required: true}]}));
-  ok(await anon.call('POST', 'v1/f/' + ff.token, {answers: {'ФИО': 'Гость'}}));
+  ok(await anon.call('POST', 'v1/f/' + ff.token, {answers: {'ФИО': 'Гость'}, consent: true}));
   const fpath = 'v1/projects/doc-test-1/forms/' + ff.forms[0].id + '/responses';
   ok(await a.call('POST', 'v1/projects/doc-test-1/shares', {login: 'petr', permission: 'view'}));
   assert.strictEqual(ok(await p2.call('GET', 'v1/projects/doc-test-1/forms')).forms.length, 1);

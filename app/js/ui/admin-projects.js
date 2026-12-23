@@ -29,7 +29,7 @@
         <td><b>${esc(p.title)}</b>${p.deletedAt ? ' ' + H.chip('в корзине', 'warn') : ''}<small class="muted">${esc(KIND(p.kind))} · ${Math.round(p.page.width)}×${Math.round(p.page.height)} мм${p.sides > 1 ? ' · сторон: ' + p.sides : ''} · версия ${p.revision}</small></td>
         <td><a href="#/admin/users/${p.owner.id}">${esc(p.owner.name || p.owner.login)}</a>${p.owner.blocked ? ' ' + H.chip('заблокирован', 'bad') : ''}<small class="muted">${esc(p.owner.login)}</small></td>
         <td class="num">${H.num(p.rows)}</td><td><span title="документ ${esc(H.bytes(p.size))}, файлы ${esc(H.bytes(p.files))}">${H.bytes(p.size + p.files)}</span></td>
-        <td>${[p.people ? H.chip('людей: ' + p.people) : '', p.links ? H.chip('ссылок: ' + p.links, 'gold') : '', p.forms ? H.chip('анкет: ' + p.forms) : ''].join(' ') || '<span class="muted">—</span>'}</td>
+        <td>${[p.people ? H.chip('людей: ' + p.people) : '', p.links ? H.chip('ссылок: ' + p.links, 'gold') : '', p.forms ? H.chip('анкет: ' + p.forms) : ''].filter(Boolean).join(' ') || '<span class="muted">—</span>'}</td>
         <td><span title="${esc(H.date(p.updatedAt))}">${esc(H.ago(p.deletedAt || p.updatedAt))}</span>${p.updatedBy ? `<small class="muted">${p.updatedByGuest ? 'гость ' : ''}${esc(p.updatedBy)}</small>` : ''}</td>
         <td class="nowrap"><button class="btn small ghost" data-menu title="Действия">${I('more', 16)}</button></td></tr>`).join('')}</tbody></table></div>`
         : H.empty(pf.scope === 'trash' ? 'Корзина пуста.' : 'Проектов не нашли.')}

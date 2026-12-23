@@ -32,7 +32,7 @@
     if (d) return d;
     d = document.createElement('dialog');
     d.id = 'formsDialog'; d.className = 'dialog wide';
-    d.innerHTML = `<header class="dialog-head"><h2>Анкета регистрации</h2><span class="spacer"></span><button class="btn icon" data-close aria-label="Закрыть">${I('close')}</button></header><div class="dialog-body forms-body"></div>`;
+    d.innerHTML = `<header class="dialog-head"><h2>Анкета регистрации</h2><button class="btn icon" data-close aria-label="Закрыть">${I('close')}</button></header><div class="dialog-body forms-body"></div>`;
     d.querySelector('[data-close]').onclick = () => d.close();
     document.body.append(d);
     return d;
@@ -55,7 +55,7 @@
         <div class="form-card-main">
           <b>${esc(f.title)}</b><span class="muted small">${f.fields.map(x => esc(x.label)).join(' · ')}</span>
           <span class="small">${f.open ? '<span class="dot ok"></span>принимает ответы' : '<span class="dot"></span>закрыта'} · ответов: <b>${f.responses}</b>${f.pending ? ' · <b class="accent">новых: ' + f.pending + '</b>' : ''}</span>
-          <div class="row-form-inline"><input type="text" class="copy-input" readonly value="${esc(formUrl(f.token))}"><button type="button" class="btn small" data-copy>${I('copy')}Копировать</button><a class="btn small" target="_blank" rel="noopener" href="${esc(formUrl(f.token))}">${I('link')}Открыть</a></div>
+          <div class="row-form-inline form-url"><input type="text" class="copy-input" readonly value="${esc(formUrl(f.token))}"><button type="button" class="btn small" data-copy>${I('copy')}Копировать</button><a class="btn small" target="_blank" rel="noopener" href="${esc(formUrl(f.token))}">${I('link')}Открыть</a></div>
           ${ro ? '' : `<div class="insp-actions">
             <button type="button" class="btn small primary" data-pull ${f.pending ? '' : 'disabled'}>${I('download')}Забрать ответы${f.pending ? ' (' + f.pending + ')' : ''}</button>
             <button type="button" class="btn small" data-toggle>${f.isOpen ? 'Закрыть приём' : 'Открыть приём'}</button>
@@ -126,7 +126,7 @@
     try {
       const {forms} = await Api().call('GET', route());
       const n = forms.reduce((a, f) => a + f.pending, 0);
-      if (n) UI.toast('Новых ответов в анкете: ' + n + '. Ctrl+K → «Анкета», чтобы добавить их в записи.');
+      if (n) UI.toast('Новых ответов в анкете: ' + n + '. Забрать их в записи: «Проект» → «Анкета регистрации».');
     } catch (e) { /* анкет нет или сервер старый — молчим */ }
   }
 
@@ -158,7 +158,8 @@
         ${f.open ? `<form class="guest-form" novalidate>
           ${f.fields.map(fl => `<label class="f wide" data-col="${esc(fl.column)}"><span>${esc(fl.label)}${fl.required ? ' <b class="req">*</b>' : ''}</span>${input(fl)}${fl.hint ? `<small class="muted">${esc(fl.hint)}</small>` : ''}</label>`).join('')}
           <label class="hp" aria-hidden="true">Сайт <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-          <p class="form-error" hidden></p>
+          <label class="check consent" data-col="consent"><input type="checkbox" name="consent"><span>Согласен на обработку данных из этой анкеты${f.operator ? ': ' + esc(f.operator) : ''}.${f.privacyUrl ? ` <a href="${esc(f.privacyUrl)}" target="_blank" rel="noopener">Политика обработки данных</a>` : ''}</span></label>
+          <p class="form-error" role="alert" hidden></p>
           <button class="btn primary big" type="submit">Отправить</button>
           <p class="muted small">Ответ увидят только организаторы.</p>
         </form>` : '<p class="form-closed">Регистрация закрыта. Спасибо за интерес!</p>'}`;
@@ -175,9 +176,10 @@
           answers[fl.column] = el ? el.value.trim() : '';
           if (fl.required && !answers[fl.column]) { form.querySelector(`[data-col="${CSS.escape(fl.column)}"]`)?.classList.add('invalid'); err.textContent = 'Заполните поле «' + fl.label + '».'; err.hidden = false; return; }
         }
+        if (!form.consent.checked) { form.querySelector('.consent').classList.add('invalid'); err.textContent = 'Отметьте согласие на обработку данных.'; err.hidden = false; return; }
         const btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Отправляем…';
         try {
-          await Api().call('POST', 'v1/f/' + encodeURIComponent(token), {answers, website: form.website.value});
+          await Api().call('POST', 'v1/f/' + encodeURIComponent(token), {answers, consent: true, website: form.website.value});
           box.innerHTML = `<div class="form-done">${I('check', 40)}<h1>Спасибо, вы зарегистрированы!</h1><p class="muted">Организаторы получили ваш ответ.</p><button class="btn" type="button" data-again>Заполнить ещё одну анкету</button></div>`;
           box.querySelector('[data-again]').onclick = render;
         } catch (ex) {

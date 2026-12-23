@@ -64,13 +64,17 @@
   }
   UI.runCheck = runCheck;
 
+  /* «Назад» с открытым окном поверх проекта: окно принадлежит проекту и уходит вместе с ним. */
+  function closeDialogs() { document.querySelectorAll('dialog[open]:not([data-locked])').forEach(d => d.close()); }
+
   async function route() {
+    if (UI.steppingBack) return;
     const form = /^#\/form\/(.+)$/.exec(location.hash);
     if (form) { if (S.doc) await UI.goHome(); await UI.Forms.openPublic(decodeURIComponent(form[1])); return; }
     UI.Forms?.closePublic();
     // Админка: отдельный экран. Открытый проект сначала сохраняем и закрываем (адрес не трогаем).
     if (/^#\/admin(\/|$)/.test(location.hash)) {
-      if (S.doc) { S.doc.data.current = S.row; await UI.flush(); S.doc = null; S.readOnly = false; S.link = ''; document.body.classList.remove('read-only'); UI.Mobile?.close(); }
+      if (S.doc) { closeDialogs(); S.doc.data.current = S.row; await UI.flush(); S.doc = null; S.readOnly = false; S.link = ''; document.body.classList.remove('read-only'); UI.Mobile?.close(); }
       if (!UI.Admin) {
         try { await UI.busy('Открываем управление…', () => XS.lib('admin')); }
         catch (e) { location.replace('#/'); throw e; } // без сети: главная, а не пустой экран
@@ -88,7 +92,7 @@
     if (link) { if (S.link !== link[1]) await UI.Account.openLink(decodeURIComponent(link[1])); return; }
     const m = /^#\/doc\/(.+)$/.exec(location.hash);
     if (m && (!S.doc || S.doc.id !== m[1])) await UI.Home.openId(decodeURIComponent(m[1]));
-    else if (!m && S.doc) await UI.goHome();
+    else if (!m && S.doc) { closeDialogs(); await UI.goHome(); }
     else if (!m) { $('editor').hidden = true; $('home').hidden = false; UI.Motion?.screen($('home')); await UI.Home.render(); }
   }
 
