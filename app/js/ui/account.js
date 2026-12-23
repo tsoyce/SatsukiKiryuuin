@@ -89,9 +89,19 @@
     authDialog('register', {invite: code});
   }
 
-  /* Вход через TSOY ID: уходим на провайдера и возвращаемся сюда же (тот же экран и проект). */
+  /* Вход через TSOY ID и обратно сюда же (тот же экран и проект). v4.10: окном поверх Студии — его открывает sso.js
+   * провайдера, как задано в карточке портала; на телефоне и без скрипта — переходом на страницу входа. */
   function ssoLogin() {
-    location.href = 'sso/login.php?back=' + encodeURIComponent(location.pathname + location.hash);
+    const url = 'sso/login.php?back=' + encodeURIComponent(location.pathname + location.hash);
+    if (global.ssoLogin) global.ssoLogin(url); else location.href = url;
+  }
+  function loadSsoWindow() {
+    const sso = Api.state?.sso;
+    if (!sso?.script || Api.user()) return;
+    const s = document.createElement('script');
+    s.src = sso.script;
+    Object.assign(s.dataset, {clientId: sso.clientId, startUrl: 'sso/login.php', display: 'popup'});
+    document.head.append(s);
   }
   /* Ошибку входа через провайдера сервер возвращает параметром sso_error — показываем и убираем из адреса. */
   function ssoError() {
@@ -117,6 +127,7 @@
     if (out?.ssoLogout) { location.href = out.ssoLogout; return; }
     if (S.doc && XS.Store.where(S.doc.id) !== 'local') await UI.goHome(); else if (!S.doc) await UI.Home.render();
     paint();
+    if (!global.ssoLogin) loadSsoWindow();
     UI.toast('Вы вышли из аккаунта.');
     if (Api.state?.system?.localMode === false) authDialog('login', {locked: true});
   }
@@ -381,6 +392,7 @@
     paint();
     ssoError();
     if (!st) return;
+    loadSsoWindow();
     await loadSettings();
     paint();
     if (forcePassword()) return;
