@@ -150,6 +150,9 @@ async function walk(browser, profile, login) {
     at('«Что нового» прежнему пользователю');
     p = await openPage(browser, profile, errors);
     await start(p); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('xs-seen-version', '4.9'); }); await p.reload();
+    await p.waitForSelector('#whatsNewDialog[open]'); assert.deepStrictEqual(await p.locator('.wn-ver').allTextContents(), ['4.10', '4.9'], 'не всё новое или показали и старое');
+    // видевшему 4.9 — только 4.10: один выпуск, без заголовков с номерами
+    await p.evaluate(() => localStorage.setItem('xs-news-seen', '4.9.0')); await p.reload();
     await p.waitForSelector('#whatsNewDialog[open]'); assert.strictEqual(await p.locator('.wn-ver').count(), 0, 'показали и старое');
     await p.click('#whatsNewGo'); await p.reload(); await p.waitForTimeout(1200); assert.ok(!await p.evaluate(() => whatsNewDialog.open));
     await p.context().close();
