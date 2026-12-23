@@ -10,7 +10,7 @@
     for (const s of UI.Prefs.SCHEMA) {
       const lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = s.label;
       let input;
-      if (s.type === 'choice') { input = document.createElement('select'); for (const [v, t] of s.options) input.add(new Option(t, v)); input.value = UI.Prefs.get(s.key); input.onchange = () => UI.Prefs.set({[s.key]: input.value}); }
+      if (s.type === 'choice') { input = document.createElement('select'); for (const [v, t] of s.options) input.add(new Option(t, v)); input.value = UI.Prefs.get(s.key); input.onchange = () => UI.Prefs.set({[s.key]: input.value}, s.key === 'theme' ? {from: input} : {}); }
       else if (s.type === 'bool') { input = document.createElement('input'); input.type = 'checkbox'; input.checked = UI.Prefs.get(s.key); input.onchange = () => UI.Prefs.set({[s.key]: input.checked}); }
       else { input = document.createElement('input'); input.type = 'number'; input.min = s.min; input.max = s.max; input.step = s.step; input.value = UI.Prefs.get(s.key); input.onchange = () => { UI.Prefs.set({[s.key]: +input.value}); input.value = UI.Prefs.get(s.key); }; }
       input.dataset.pref = s.key;

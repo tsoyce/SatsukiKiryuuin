@@ -57,12 +57,40 @@ async function walk(browser, profile, login) {
     await api(p, 'POST', 'v1/auth/login', {login, password: 'password1'});
     await p.reload(); await p.waitForSelector('.preset');
 
+    at('смена темы кругом');
+    await p.evaluate(() => {
+      window.__vt = []; const start = document.startViewTransition.bind(document);
+      document.startViewTransition = fn => {
+        const t = start(fn);
+        t.ready.then(() => __vt.push(document.getAnimations().some(a => a.animationName === 'theme-reveal')), () => {});
+        return t;
+      };
+    });
+    const theme = () => p.evaluate(() => ({attr: document.documentElement.dataset.theme, pref: XS.UI.Prefs.get('theme'), circles: __vt.filter(Boolean).length, busy: document.documentElement.classList.contains('theme-vt')}));
+    const settled = () => p.waitForFunction(() => !document.documentElement.classList.contains('theme-vt'));
+    const toggle = async () => { await p.locator('#home [data-account]:visible').first().click(); await p.click('#accountMenu [data-a="theme"]'); };
+    await toggle(); await p.waitForFunction(() => __vt.length === 1); await settled();
+    assert.deepStrictEqual(await theme(), {attr: 'dark', pref: 'dark', circles: 1, busy: false});
+    await toggle(); await p.waitForFunction(() => __vt.length === 2); await settled();
+    assert.deepStrictEqual(await theme(), {attr: 'light', pref: 'light', circles: 2, busy: false});
+    await p.evaluate(() => XS.UI.Prefs.set({theme: 'auto'}, {from: document.body})); // система светлая — вид тот же, круга нет
+    assert.deepStrictEqual(await theme(), {attr: undefined, pref: 'auto', circles: 2, busy: false});
+    await p.evaluate(() => { XS.UI.Prefs.set({motion: 'off'}); XS.UI.Prefs.set({theme: 'dark'}, {from: document.body}); }); // анимации выключены
+    assert.deepStrictEqual(await theme(), {attr: 'dark', pref: 'dark', circles: 2, busy: false});
+    await p.evaluate(() => XS.UI.Prefs.set({theme: 'auto', motion: 'auto'}));
+
     at('шаблон → редактор');
     await p.locator('.preset').nth(1).click();
     await p.waitForSelector('#editor:not([hidden])'); await p.waitForFunction(() => /^#\/doc\//.test(location.hash));
     const title = 'Проверка ' + login;
     await p.fill('#docTitle', title);
     await noOverflow(p, step);
+    if (phone) { // «⋯ → Аккаунт»: меню с темой закрывалось тем же нажатием и вставало за край экрана
+      await p.click('#projectMenuBtn'); await p.click('[data-account-item]'); await p.waitForSelector('#accountMenu:not([hidden])');
+      const box = await p.locator('#accountMenu').boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 390, 'меню за краем экрана: ' + JSON.stringify(box));
+      await p.keyboard.press('Escape'); await p.mouse.click(195, 400);
+    }
 
     at('запись и сохранение');
     await p.evaluate(() => XS.UI.edit(d => { d.data.rows = []; XS.Model.addRow(d, {'ФИО': 'Иванов Иван Иванович'}); XS.Model.addRow(d, {'ФИО': 'Петрова Анна Сергеевна'}); }));
@@ -150,9 +178,9 @@ async function walk(browser, profile, login) {
     at('«Что нового» прежнему пользователю');
     p = await openPage(browser, profile, errors);
     await start(p); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('xs-seen-version', '4.9'); }); await p.reload();
-    await p.waitForSelector('#whatsNewDialog[open]'); assert.deepStrictEqual(await p.locator('.wn-ver').allTextContents(), ['4.10', '4.9'], 'не всё новое или показали и старое');
-    // видевшему 4.9 — только 4.10: один выпуск, без заголовков с номерами
-    await p.evaluate(() => localStorage.setItem('xs-news-seen', '4.9.0')); await p.reload();
+    await p.waitForSelector('#whatsNewDialog[open]'); assert.deepStrictEqual(await p.locator('.wn-ver').allTextContents(), ['4.11', '4.10', '4.9'], 'не всё новое или показали и старое');
+    // видевшему 4.10 — только 4.11: один выпуск, без заголовков с номерами
+    await p.evaluate(() => localStorage.setItem('xs-news-seen', '4.10.0')); await p.reload();
     await p.waitForSelector('#whatsNewDialog[open]'); assert.strictEqual(await p.locator('.wn-ver').count(), 0, 'показали и старое');
     await p.click('#whatsNewGo'); await p.reload(); await p.waitForTimeout(1200); assert.ok(!await p.evaluate(() => whatsNewDialog.open));
     await p.context().close();

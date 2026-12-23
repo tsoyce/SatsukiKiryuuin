@@ -51,10 +51,16 @@
     for (const p of XS.Presets.LIST) add('Создать', 'Новый проект: ' + p.title, async () => UI.create(await UI.busy('Создаём «' + p.title + '»…', p.make)), {icon: 'plus', hint: p.hint});
     add('Создать', 'Новый проект из PDF-шаблона', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf'; i.onchange = UI.safe(async () => { if (i.files[0]) await UI.create(await UI.busy('Открываем PDF…', () => XS.Presets.fromPdf(i.files[0]))); }); i.click(); }, {icon: 'pdf'});
     add('Настройки', 'Настройки', () => UI.Settings.open(), {icon: 'settings'});
-    for (const [v, l] of [['light', 'светлая'], ['dark', 'тёмная'], ['auto', 'как в системе']]) add('Настройки', 'Тема: ' + l, () => UI.Prefs.set({theme: v}), {icon: v === 'dark' ? 'moon' : 'sun'});
+    for (const [v, l] of [['light', 'светлая'], ['dark', 'тёмная'], ['auto', 'как в системе']]) add('Настройки', 'Тема: ' + l, () => setTheme(v), {icon: v === 'dark' ? 'moon' : 'sun'});
     add('Справка', 'Что нового', () => UI.WhatsNew?.open(), {icon: 'sparkle'});
     if (inEditor) add('Справка', 'Горячие клавиши', () => UI.Keys.help(), {keys: '? · F1', icon: 'keyboard'});
     return out;
+  }
+
+  /* Круг раскрывается сверху, от палитры, и только когда она закрылась: иначе в снимок страницы попадёт её размытая подложка. */
+  function setTheme(v) {
+    const d = $('paletteDialog'), go = () => UI.Prefs.set({theme: v}, {from: {left: innerWidth / 2, top: 0, width: 0, height: 0}});
+    if (d.open) d.addEventListener('close', go, {once: true}); else go();
   }
 
   /* Нечёткий поиск: все слова запроса должны встретиться; выше — совпадение в начале слова и подряд. */

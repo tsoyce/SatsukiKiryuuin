@@ -196,16 +196,19 @@
       + (inEditor ? item('keys', 'keyboard', 'Горячие клавиши', '<span class="muted small">F1</span>') : '')
       + item('whatsNew', 'sparkle', 'Что нового')
       + (u ? '<hr>' + item('logout', 'logout', 'Выйти') : '');
-    const r = e.currentTarget.getBoundingClientRect();
+    // на телефоне в редакторе кнопка «Я» скрыта, меню открывает «⋯ → Аккаунт» — встаём под «⋯», а не за край экрана
+    let r = e.currentTarget.getBoundingClientRect();
+    if (!r.width) r = $('projectMenuBtn').getBoundingClientRect();
     menu.style.top = (r.bottom + 6) + 'px'; menu.style.right = Math.max(8, innerWidth - r.right) + 'px';
     menu.hidden = false;
     menu.onclick = UI.safe(async ev => {
-      const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
+      const btn = ev.target.closest('[data-a]'), a = btn?.dataset.a; if (!a) return;
+      const from = btn.getBoundingClientRect(); // меню сейчас закроется — место нажатия запоминаем
       menu.hidden = true;
       if (a === 'logout') await logout();
       else if (a === 'login') authDialog('login');
       else if (a === 'admin') location.hash = '#/admin';
-      else if (a === 'theme') UI.Prefs.set({theme: isDark() ? 'light' : 'dark'});
+      else if (a === 'theme') UI.Prefs.set({theme: isDark() ? 'light' : 'dark'}, {from});
       else if (a === 'keys') UI.Keys.help();
       else if (a === 'whatsNew') UI.WhatsNew?.open();
       else UI.Settings.open(a === 'account' ? 'account' : undefined);
