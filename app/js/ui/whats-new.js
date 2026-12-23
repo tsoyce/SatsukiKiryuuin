@@ -5,7 +5,7 @@
   const XS = global.XS, UI = XS.UI, $ = UI.$;
   // Номер — как у сервера (App::VERSION) и кэша (sw.js), сверяет tests/core.test.cjs. Окно открывается само, только если
   // в RELEASES есть выпуск новее виденного: без новостей для людей запись не добавляем.
-  const VERSION = '4.9.0', KEY = 'xs-news-seen', OLD_KEY = 'xs-seen-version'; // OLD_KEY — до 4.9, со своей нумерацией
+  const VERSION = '4.12.0', KEY = 'xs-news-seen', OLD_KEY = 'xs-seen-version'; // OLD_KEY — до 4.9, со своей нумерацией
 
   const RELEASES = [
     ['4.9', [
