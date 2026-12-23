@@ -83,12 +83,20 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   ok(await admin.api('POST', 'v1/auth/logout')); admin.csrf = '';
   assert.match(r.data, /вход через TSOY ID включён/); assert.match(r.data, /Владелец установки/);
   st = ok(await anon.api('GET', 'v1/auth/state'));
-  assert.deepStrictEqual(st.sso, {enabled: true, name: 'TSOY ID', only: false});
+  assert.deepStrictEqual(st.sso, {enabled: true, name: 'TSOY ID', only: false, clientId: 'xsatsu-test', script: IDP + '/assets/js/sso.js'});
   assert.strictEqual(ok(await anon.api('GET', 'v1/health')).sso, true);
 
   // Старт входа для sso.js — JSON вместо редиректа; чужой «back» — на главную
   r = await anon.go('POST', '/sso/login.php', {headers: {'X-Requested-With': 'sso.js'}});
   assert.ok(ok(r).authorize_url.startsWith(IDP + '/authorize?'));
+  { // v4.10: окно входа шлёт back полем POST — после входа человек там, где был
+    const w = new Browser();
+    const s = await w.go('POST', '/sso/login.php', {headers: {'X-Requested-With': 'sso.js', 'Content-Type': 'application/x-www-form-urlencoded'}, body: 'back=' + encodeURIComponent('/#/mine')});
+    const q = new URL(ok(s).authorize_url).searchParams;
+    const code = b64u(JSON.stringify({claims: {nonce: q.get('nonce'), sub: 'win-1', preferred_username: 'window'}, challenge: q.get('code_challenge')}));
+    r = await w.go('GET', '/sso/callback.php?' + new URLSearchParams({code, state: q.get('state'), iss: IDP}));
+    assert.strictEqual(r.location, '/#/mine');
+  }
   r = await ssoLogin(new Browser(), {sub: 'x1'}, {back: '//evil.example/'});
   assert.strictEqual(r.location, '/');
 
@@ -215,7 +223,7 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   const admin2 = new Browser(); ok(await admin2.api('POST', 'v1/auth/login', {login: 'admin2', password: 'password5'}));
   ok(await admin2.api('PUT', 'v1/admin/sso/only', {on: true}), 422);
   assert.strictEqual(ok(await admin.api('PUT', 'v1/admin/sso/only', {on: true})).only, true);
-  assert.deepStrictEqual(ok(await anon.api('GET', 'v1/auth/state')).sso, {enabled: true, name: 'TSOY ID', only: true});
+  assert.deepStrictEqual(ok(await anon.api('GET', 'v1/auth/state')).sso, {enabled: true, name: 'TSOY ID', only: true, clientId: 'xsatsu-test', script: IDP + '/assets/js/sso.js'});
   r = await new Browser().api('POST', 'v1/auth/login', {login: 'maria', password: 'password2'});
   assert.strictEqual(r.status, 403); assert.strictEqual(r.data.ssoOnly, true);
   ok(await new Browser().api('POST', 'v1/auth/login', {login: 'maria', password: 'wrong-pass'}), 401); // неверный пароль — как обычно, без подсказки

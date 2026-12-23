@@ -89,9 +89,19 @@
     authDialog('register', {invite: code});
   }
 
-  /* Вход через TSOY ID: уходим на провайдера и возвращаемся сюда же (тот же экран и проект). */
+  /* Вход через TSOY ID и обратно сюда же (тот же экран и проект). v4.10: окном поверх Студии — его открывает sso.js
+   * провайдера, как задано в карточке портала; на телефоне и без скрипта — переходом на страницу входа. */
   function ssoLogin() {
-    location.href = 'sso/login.php?back=' + encodeURIComponent(location.pathname + location.hash);
+    const url = 'sso/login.php?back=' + encodeURIComponent(location.pathname + location.hash);
+    if (global.ssoLogin) global.ssoLogin(url); else location.href = url;
+  }
+  function loadSsoWindow() {
+    const sso = Api.state?.sso;
+    if (!sso?.script || Api.user()) return;
+    const s = document.createElement('script');
+    s.src = sso.script;
+    Object.assign(s.dataset, {clientId: sso.clientId, startUrl: 'sso/login.php', display: 'popup'});
+    document.head.append(s);
   }
   /* Ошибку входа через провайдера сервер возвращает параметром sso_error — показываем и убираем из адреса. */
   function ssoError() {
@@ -117,6 +127,7 @@
     if (out?.ssoLogout) { location.href = out.ssoLogout; return; }
     if (S.doc && XS.Store.where(S.doc.id) !== 'local') await UI.goHome(); else if (!S.doc) await UI.Home.render();
     paint();
+    if (!global.ssoLogin) loadSsoWindow();
     UI.toast('Вы вышли из аккаунта.');
     if (Api.state?.system?.localMode === false) authDialog('login', {locked: true});
   }
@@ -185,16 +196,19 @@
       + (inEditor ? item('keys', 'keyboard', 'Горячие клавиши', '<span class="muted small">F1</span>') : '')
       + item('whatsNew', 'sparkle', 'Что нового')
       + (u ? '<hr>' + item('logout', 'logout', 'Выйти') : '');
-    const r = e.currentTarget.getBoundingClientRect();
+    // на телефоне в редакторе кнопка «Я» скрыта, меню открывает «⋯ → Аккаунт» — встаём под «⋯», а не за край экрана
+    let r = e.currentTarget.getBoundingClientRect();
+    if (!r.width) r = $('projectMenuBtn').getBoundingClientRect();
     menu.style.top = (r.bottom + 6) + 'px'; menu.style.right = Math.max(8, innerWidth - r.right) + 'px';
     menu.hidden = false;
     menu.onclick = UI.safe(async ev => {
-      const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
+      const btn = ev.target.closest('[data-a]'), a = btn?.dataset.a; if (!a) return;
+      const from = btn.getBoundingClientRect(); // меню сейчас закроется — место нажатия запоминаем
       menu.hidden = true;
       if (a === 'logout') await logout();
       else if (a === 'login') authDialog('login');
       else if (a === 'admin') location.hash = '#/admin';
-      else if (a === 'theme') UI.Prefs.set({theme: isDark() ? 'light' : 'dark'});
+      else if (a === 'theme') UI.Prefs.set({theme: isDark() ? 'light' : 'dark'}, {from});
       else if (a === 'keys') UI.Keys.help();
       else if (a === 'whatsNew') UI.WhatsNew?.open();
       else UI.Settings.open(a === 'account' ? 'account' : undefined);
@@ -378,6 +392,7 @@
     paint();
     ssoError();
     if (!st) return;
+    loadSsoWindow();
     await loadSettings();
     paint();
     if (forcePassword()) return;
