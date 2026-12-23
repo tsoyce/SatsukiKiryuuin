@@ -29,17 +29,21 @@
     }
     return out;
   }
-  function load() { try { values = sanitize(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { values = sanitize({}); } applyTheme(); }
+  function load() { try { values = sanitize(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { values = sanitize({}); } applyTheme(); applyMotion(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(values)); } catch (e) { /* приватный режим */ } }
   const get = k => values[k];
-  function set(patch, {silent = false} = {}) {
+  /* from — место, откуда человек сменил тему (элемент или прямоугольник): новая тема раскрывается от него кругом. */
+  function set(patch, {silent = false, from = null} = {}) {
     values = sanitize({...values, ...patch});
-    save(); applyTheme();
+    save(); applyMotion();
+    if (from && UI.Motion) UI.Motion.theme(applyTheme, from); else applyTheme();
     if (!silent) for (const fn of listeners) fn(values);
   }
   function applyTheme() {
     const t = values.theme || 'auto';
     if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
+  }
+  function applyMotion() {
     const m = values.motion || 'auto';
     if (m === 'auto') document.documentElement.removeAttribute('data-motion'); else document.documentElement.dataset.motion = m;
   }

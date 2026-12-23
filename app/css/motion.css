@@ -84,6 +84,16 @@ dialog[data-closing]::backdrop { animation: backdrop-out 160ms ease forwards; }
 /* Плавная смена темы (класс вешается на секунду при переключении) */
 :root.theme-anim, :root.theme-anim * { transition: background-color 280ms ease, color 280ms ease, border-color 280ms ease, fill 280ms ease !important; }
 
+/* Смена темы кругом от места нажатия (UI.Motion.theme): плавные цвета на это время выключены, щелчки проходят сквозь снимок */
+:root.theme-vt *, :root.theme-vt *::before, :root.theme-vt *::after { transition: none !important; }
+:root.theme-vt::view-transition { pointer-events: none; }
+:root.theme-vt::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+:root.theme-vt::view-transition-new(root) { animation: theme-reveal .6s cubic-bezier(.16, 1, .3, 1); mix-blend-mode: normal; }
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0)); }
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 100%) var(--vt-y, 0)); }
+}
+
 /* ---------- без анимаций ---------- */
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop {
   animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important;

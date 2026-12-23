@@ -28,7 +28,7 @@
       if (act === 'palette') UI.Palette?.open();
       if (act === 'quickPrint') $('printBtn').click();
       if (act === 'settings') UI.Settings.open();
-      if (act === 'account') document.querySelector('.topbar [data-account]')?.click();
+      if (act === 'account') setTimeout(() => document.querySelector('.topbar [data-account]')?.click()); // после этого нажатия: оно закрывает открытые меню
       if (act === 'saveFile') UI.saveFile();
       if (act === 'duplicate') { const copy = XS.clone(S.doc); copy.id = XS.uid('doc'); copy.title += ' (копия)'; await UI.flush(); await UI.create(copy); UI.toast('Открыта копия проекта.'); }
       if (act === 'exportCsv') XS.download(new Blob([XS.Import.toCsv(S.doc)], {type: 'text/csv;charset=utf-8'}), XS.Zip.sanitizeFilename(S.doc.title) + '.csv');

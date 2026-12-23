@@ -57,14 +57,33 @@
     for (const el of grid.children) el.style.setProperty('--i', Math.min(i++, 16));
   }
 
-  /* Смена темы — на полсекунды включаем плавный переход цветов. */
+  /* Смена темы кругом от места нажатия (стили — motion.css, .theme-vt). apply меняет data-theme.
+   * Вид не меняется («как в системе» ↔ та же тема), анимации выключены или браузер не умеет — просто apply(). */
+  const looksDark = () => root.dataset.theme === 'dark' || (root.dataset.theme !== 'light' && !!global.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  let themeRun = 0;
+  function theme(apply, from) {
+    const was = root.dataset.theme, wasDark = looksDark();
+    apply();
+    if (looksDark() === wasDark || reduced() || !document.startViewTransition) return;
+    // снимок «до» браузер делает позже: возвращаем прежнюю тему, новую ставит сам переход
+    if (was === undefined) delete root.dataset.theme; else root.dataset.theme = was;
+    const r = from.getBoundingClientRect?.() || from, x = r.left + r.width / 2, y = r.top + r.height / 2;
+    root.style.setProperty('--vt-x', x + 'px');
+    root.style.setProperty('--vt-y', y + 'px');
+    root.style.setProperty('--vt-r', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
+    root.classList.add('theme-vt');
+    const run = ++themeRun, done = () => { if (run === themeRun) root.classList.remove('theme-vt'); }; // новый круг обрывает прошлый
+    document.startViewTransition(apply).finished.then(done, done);
+  }
+
+  /* Смена темы без круга — на полсекунды включаем плавный переход цветов. */
   function watchTheme() {
     let last = root.dataset.theme || '';
     new MutationObserver(() => {
       const now = root.dataset.theme || '';
       if (now === last) return;
       last = now;
-      if (reduced()) return;
+      if (reduced() || root.classList.contains('theme-vt')) return;
       root.classList.add('theme-anim');
       clearTimeout(watchTheme.t);
       watchTheme.t = setTimeout(() => root.classList.remove('theme-anim'), 450);
@@ -89,5 +108,5 @@
   }
 
   patchDialogs();
-  UI.Motion = {init, reduced, play, screen, flip, skeleton, revealCards};
+  UI.Motion = {init, reduced, play, screen, flip, theme, skeleton, revealCards};
 })(typeof window !== 'undefined' ? window : globalThis);
