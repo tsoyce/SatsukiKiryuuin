@@ -66,7 +66,11 @@ final class Sso
     }
     public static function publicState(): ?array
     {
-        return self::issuer() === '' ? null : ['enabled' => self::ready(), 'name' => self::appName(), 'only' => self::only()];
+        if (self::issuer() === '') return null;
+        $c = self::client();
+        /* v4.10: окно входа поверх Студии — sso.js провайдера, ему нужен номер портала (он и так виден в адресе входа). */
+        return ['enabled' => $c !== null, 'name' => self::appName(), 'only' => self::only()]
+            + ($c ? ['clientId' => $c['client_id'], 'script' => $c['issuer'] . '/assets/js/sso.js'] : []);
     }
 
     /* ---------- старт входа ---------- */
@@ -74,7 +78,7 @@ final class Sso
     {
         $c = self::client();
         if (!$c) return self::fail('Вход через ' . self::appName() . ' ещё не настроен на этом сайте.');
-        $back = self::safeBack((string)($_GET['back'] ?? '/'));
+        $back = self::safeBack((string)($_POST['back'] ?? $_GET['back'] ?? '/'));
         $state = bin2hex(random_bytes(16));
         $nonce = bin2hex(random_bytes(16));
         $verifier = App::token(48);
