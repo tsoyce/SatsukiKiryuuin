@@ -34,7 +34,7 @@ a { color: var(--accent); }
 .btn.danger { color: var(--danger); }
 .auth-sso { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 12px; text-align: center; }
 .auth-sso-btn { height: 40px; font-size: 15px; }
-input[type=text], input[type=number], input[type=search], input[type=email], input[type=tel], input[type=date], input[type=datetime-local], input[type=password], select, textarea, .search { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); min-width: 0; }
+input[type=text], input[type=number], input[type=search], input[type=email], input[type=url], input[type=tel], input[type=date], input[type=datetime-local], input[type=password], select, textarea, .search { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); min-width: 0; }
 textarea { height: auto; padding: 6px 8px; resize: vertical; line-height: 1.35; }
 input:focus, select:focus, textarea:focus, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 input[type=color] { width: 36px; height: 30px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); }
@@ -717,3 +717,15 @@ b.accent { color: var(--accent); }
 .data-table thead th.col-moving { background: var(--accent-soft); }
 .data-table thead th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 .data-table thead th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
+
+/* ---------- 4.9: главная того, у кого уже есть проекты, — список сразу под шапкой, баннер полосой ---------- */
+.project-all { display: flex; margin: 0 auto 14px; }
+.wn-ver { margin: 18px 0 10px; font-size: 14px; color: var(--muted); }
+.wn-ver:first-child { margin-top: 0; }
+/* анкета гостя: подписи по левому краю, согласие */
+.guest-form .f { align-items: stretch; }
+.guest-form .f > span { align-self: flex-start; text-align: left; }
+.form-url a.btn { text-decoration: none; color: inherit; }
+.guest-form .consent { align-items: flex-start; gap: 10px; line-height: 1.45; }
+.guest-form .consent input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; }
+.guest-form .consent.invalid { color: var(--danger); }

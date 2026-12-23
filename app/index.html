@@ -13,11 +13,11 @@
   <meta name="theme-color" content="#023bb9">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="description" content="XSatsu Студия: пригласительные, дипломы, бейджи, сертификаты и билеты по списку из Excel — ZIP по файлу на человека, общий PDF или листы для печати.">
-  <link rel="stylesheet" href="css/studio.css?v=15">
+  <link rel="stylesheet" href="css/studio.css?v=16">
   <link rel="stylesheet" href="css/motion.css?v=13">
-  <link rel="stylesheet" href="css/brand.css?v=15">
-  <link rel="stylesheet" href="css/admin.css?v=14">
-  <link rel="stylesheet" href="css/mobile.css?v=14">
+  <link rel="stylesheet" href="css/brand.css?v=16">
+  <link rel="stylesheet" href="css/admin.css?v=15">
+  <link rel="stylesheet" href="css/mobile.css?v=15">
   <!-- text/xs-lib браузер не скачивает: XS.lib() (js/core/util.js) берёт такой файл, когда он понадобился -->
   <script type="text/xs-lib" data-lib="pdf-lib" src="vendor/pdf-lib.min.js"></script>
   <script type="text/xs-lib" data-lib="fontkit" src="vendor/fontkit.umd.min.js"></script>
@@ -55,38 +55,38 @@
   <script defer src="js/core/data-tools.js?v=13"></script>
   <script defer src="js/core/import-map.js?v=13"></script>
   <script defer src="js/core/remote-images.js?v=13"></script>
-  <script defer src="js/ui/app.js?v=14"></script>
-  <script defer src="js/ui/icons.js?v=13"></script>
+  <script defer src="js/ui/app.js?v=15"></script>
+  <script defer src="js/ui/icons.js?v=14"></script>
   <script defer src="js/ui/prefs.js?v=13"></script>
   <script defer src="js/ui/motion.js?v=13"></script>
   <script defer src="js/ui/brand.js?v=13"></script>
   <script defer src="js/ui/mobile.js?v=13"></script>
   <script defer src="js/ui/settings.js?v=14"></script>
-  <script defer src="js/ui/selection.js?v=13"></script>
+  <script defer src="js/ui/selection.js?v=14"></script>
   <script defer src="js/ui/context-menu.js?v=13"></script>
   <script defer src="js/ui/keys.js?v=15"></script>
-  <script defer src="js/ui/stage.js?v=13"></script>
+  <script defer src="js/ui/stage.js?v=14"></script>
   <script defer src="js/ui/layers.js?v=13"></script>
   <script defer src="js/ui/data.js?v=14"></script>
-  <script defer src="js/ui/sheet.js?v=14"></script>
-  <script defer src="js/ui/inspector.js?v=14"></script>
+  <script defer src="js/ui/sheet.js?v=15"></script>
+  <script defer src="js/ui/inspector.js?v=15"></script>
   <script defer src="js/ui/font-picker.js?v=15"></script>
   <script defer src="js/ui/export-dialog.js?v=14"></script>
   <script defer src="js/ui/print-master.js?v=14"></script>
-  <script defer src="js/ui/tools.js?v=14"></script>
-  <script defer src="js/ui/import-dialog.js?v=14"></script>
-  <script defer src="js/ui/photos.js?v=14"></script>
-  <script defer src="js/ui/palette.js?v=15"></script>
-  <script defer src="js/ui/whats-new.js?v=14"></script>
-  <script defer src="js/ui/forms.js?v=14"></script>
-  <script defer src="js/ui/home.js?v=16"></script>
-  <script defer src="js/ui/account.js?v=18"></script>
-  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin.js?v=17"></script>
+  <script defer src="js/ui/tools.js?v=15"></script>
+  <script defer src="js/ui/import-dialog.js?v=15"></script>
+  <script defer src="js/ui/photos.js?v=15"></script>
+  <script defer src="js/ui/palette.js?v=16"></script>
+  <script defer src="js/ui/whats-new.js?v=15"></script>
+  <script defer src="js/ui/forms.js?v=15"></script>
+  <script defer src="js/ui/home.js?v=17"></script>
+  <script defer src="js/ui/account.js?v=19"></script>
+  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin.js?v=18"></script>
   <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-users.js?v=14"></script>
-  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-projects.js?v=15"></script>
+  <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-projects.js?v=16"></script>
   <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-library.js?v=15"></script>
   <script type="text/xs-lib" data-lib="admin" src="js/ui/admin-sso.js?v=2"></script>
-  <script defer src="js/ui/boot.js?v=16"></script>
+  <script defer src="js/ui/boot.js?v=17"></script>
 </head>
 <body>
   <!-- ГЛАВНАЯ: создать / открыть проект -->
@@ -107,14 +107,20 @@
       <p>Пригласительные, дипломы, закладки и открытки в одном редакторе. Возьмите шаблон или свой PDF, вставьте список из Excel и получите по файлу на каждого — или готовые листы для печати.</p>
       <ol class="steps"><li><b>1</b>Макет или PDF</li><li><b>2</b>Список из Excel</li><li><b>3</b>ZIP, PDF или листы</li></ol>
     </div>
+    <section id="homeCreate">
     <h2 class="home-h">Создать</h2>
     <div id="presetGrid" class="preset-grid"></div>
+    </section>
+    <section id="homeProjects">
     <div class="home-h-row"><h2 class="home-h">Проекты <span id="projectCount" class="muted"></span></h2>
+      <button id="goCreate" class="btn small primary" type="button" hidden><i data-icon="plus" data-size="15"></i>Создать</button>
       <div id="projectScopes" class="scopes" hidden></div>
       <button id="migrateAll" class="btn small" type="button" hidden><i data-icon="cloud" data-size="15"></i>Перенести все в аккаунт</button>
       <label class="search-wrap"><i data-icon="search"></i><input id="projectSearch" class="search" type="search" placeholder="Поиск по названию"></label></div>
     <div id="projectGrid" class="project-grid"></div>
+    <button id="projectAll" class="btn project-all" type="button" hidden></button>
     <p id="storageHint" class="muted small"></p>
+    </section>
     <p class="home-credit"><tsoy-group look="created" lang="en" here="xsatsu"></tsoy-group></p>
   </section>
 
@@ -176,7 +182,7 @@
             <button data-add="barcode" title="Штрихкод Code 128 / EAN-13 (B)"><i data-icon="barcode"></i>Код</button>
           </div>
           <ol id="layerList" class="layer-list"></ol>
-          <p class="muted small hint">Shift/Ctrl-клик — несколько слоёв, двойной клик — переименовать, перетаскивание — порядок. Правая кнопка — меню.</p>
+          <p class="muted small hint d-only">Shift/Ctrl-клик — несколько слоёв, двойной клик — переименовать, перетаскивание — порядок. Правая кнопка — меню.</p>
         </div>
         <div id="tabData" class="tab-body" hidden>
           <div class="data-bar">
@@ -301,9 +307,9 @@
   </dialog>
 
   <dialog id="whatsNewDialog" class="dialog wide whats-new">
-    <header class="dialog-head"><h2>Что нового в XSatsu Студии 4</h2><button class="btn icon" id="whatsNewClose" aria-label="Закрыть"><i data-icon="close"></i></button></header>
+    <header class="dialog-head"><h2>Что нового</h2><button class="btn icon" id="whatsNewClose" aria-label="Закрыть"><i data-icon="close"></i></button></header>
     <div id="whatsNewBody" class="dialog-body"></div>
-    <footer class="dialog-foot"><span class="muted small">Это окно всегда можно открыть: звёздочка на главной или Ctrl+K → «Что нового».</span><span class="spacer"></span><button id="whatsNewGo" class="btn primary" type="button"><i data-icon="search"></i>Открыть палитру команд</button></footer>
+    <footer class="dialog-foot"><span class="muted small">Открыть снова: «Команды» → «Что нового».</span><span class="spacer"></span><button id="whatsNewGo" class="btn primary" type="button">Понятно</button></footer>
   </dialog>
 
   <dialog id="toolsDialog" class="dialog wide">

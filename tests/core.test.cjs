@@ -379,5 +379,10 @@ const out = path.join(__dirname, 'out'); fs.mkdirSync(out, {recursive: true});
   const phm = XS.DataTools.matchPhotos(pd, ['Долгих Е.С.jpg', 'kriVtsova_valeriya.png', 'img_0042.jpg', '003.jpg', 'Петров.jpg'].map(name => ({name})), 'c-name', {imageColumnId: 'ph'});
   assert.deepStrictEqual(phm.matched.map(m => [m.file.name, m.index, m.how]), [['Долгих Е.С.jpg', 0, 'initials'], ['kriVtsova_valeriya.png', 1, 'name'], ['img_0042.jpg', 3, 'file'], ['003.jpg', 2, 'number']]);
   assert.deepStrictEqual(phm.unmatched, ['Петров.jpg'], 'двое Петровых — по одной фамилии не угадываем');
+  // 24. Один номер версии (4.9): сервер, окно «Что нового» и кэш service worker
+  const ver = (f, re) => re.exec(fs.readFileSync(path.join(app, '..', f), 'utf8'))[1];
+  const V = ver('server/src/App.php', /VERSION = '([\d.]+)'/);
+  assert.strictEqual(ver('app/js/ui/whats-new.js', /VERSION = '([\d.]+)'/), V, 'whats-new.js');
+  assert.strictEqual(ver('app/sw.js', /CACHE = 'xsatsu-([\d.]+)'/), V, 'sw.js');
   console.log('Все проверки ядра пройдены. Файлы:', fs.readdirSync(out).join(', '));
 })().catch(e => { console.error(e); process.exit(1); });

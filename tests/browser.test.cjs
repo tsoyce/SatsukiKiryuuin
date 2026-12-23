@@ -40,11 +40,8 @@ const noOverflow = async (p, where) => {
   for (let i = 0; i < 20; i++) { x = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (x <= 0) return; await p.waitForTimeout(100); }
   assert.fail(where + ': страница шире экрана на ' + x + ' px');
 };
-/* «Что нового» всплывает само — закрываем так же, как человек. */
 const start = async (p, url = BASE) => {
   await p.goto(url); await p.waitForFunction(() => window.XS?.UI?.Home && !document.getElementById('home').hidden);
-  const news = p.locator('#whatsNewDialog[open] #whatsNewGo');
-  await news.click({timeout: 2500}).catch(() => {});
 };
 
 async function walk(browser, profile, login) {
@@ -54,6 +51,7 @@ async function walk(browser, profile, login) {
   try {
     at('главная');
     await start(p);
+    await p.waitForTimeout(900); assert.ok(!await p.evaluate(() => whatsNewDialog.open), '«Что нового» показали новичку');
     assert.deepStrictEqual(await libs(p), {pdf: false, font: false, pdfjs: false, admin: false}, 'на главной тяжёлые библиотеки не нужны');
     await noOverflow(p, step);
     await api(p, 'POST', 'v1/auth/login', {login, password: 'password1'});
@@ -96,6 +94,18 @@ async function walk(browser, profile, login) {
     assert.strictEqual(await p.inputValue('#docTitle'), title);
     assert.strictEqual(await p.evaluate(() => XS.UI.S.doc.data.rows.length), 2, 'записи не сохранились');
 
+    at('«Назад» и «Вперёд» браузера');
+    await p.goBack(); await p.waitForSelector('#home:not([hidden])'); assert.ok(!/#\/doc\//.test(p.url()), p.url());
+    await p.goForward(); await p.waitForFunction(t => !document.getElementById('editor').hidden && document.getElementById('docTitle').value === t, title);
+    await p.evaluate(() => XS.UI.ExportDialog.open()); await p.waitForSelector('#exportDialog[open]');
+    await p.goBack(); await p.waitForSelector('#home:not([hidden])'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    const depth = await p.evaluate(() => history.length); // лого возвращает по истории, а не копит записи
+    for (let i = 0; i < 2; i++) { await card.first().click(); await p.waitForSelector('#editor:not([hidden])'); await p.click('#backHome'); await p.waitForSelector('#home:not([hidden])'); }
+    assert.strictEqual(await p.evaluate(() => history.length), depth);
+    await p.waitForSelector('#projectGrid .project');
+    assert.ok(await p.evaluate(() => projectGrid.getBoundingClientRect().top + scrollY < innerHeight / 2 && projectGrid.getBoundingClientRect().top < presetGrid.getBoundingClientRect().top), 'проекты ниже первого экрана');
+    await card.first().click(); await p.waitForSelector('#editor:not([hidden])');
+
     at('прямая ссылка на проект');
     const url = p.url(); await p.goto('about:blank'); await p.goto(url);
     await p.waitForFunction(t => document.getElementById('docTitle').value === t, title);
@@ -108,6 +118,8 @@ async function walk(browser, profile, login) {
     await noOverflow(guest, step);
     await guest.click('.guest-form button[type=submit]'); await guest.waitForSelector('.form-error:not([hidden])');
     await guest.locator('.guest-form [data-col="ФИО"] input').fill('Гостева Анна');
+    await guest.click('.guest-form button[type=submit]'); await guest.waitForSelector('.consent.invalid');
+    await guest.check('.consent input');
     await guest.click('.guest-form button[type=submit]'); await guest.waitForSelector('.guest-form', {state: 'detached'});
     await guest.context().close();
     assert.strictEqual((await api(p, 'GET', `v1/projects/${pid}/forms`)).forms[0].pending, 1);
@@ -117,6 +129,11 @@ async function walk(browser, profile, login) {
     assert.strictEqual((await libs(p)).admin, false);
     await p.evaluate(() => { location.hash = '#/admin'; });
     await p.waitForSelector('#admin:not([hidden]) .adm-card, #admin:not([hidden]) .adm-grid2'); await noOverflow(p, step);
+    if (phone) {
+      await p.click('.adm-burger'); await p.click('.adm-nav a[data-sec=users]');
+      await p.waitForSelector('#admin .adm-table tbody tr'); assert.ok(await p.evaluate(() => !admin.classList.contains('nav-open')), 'меню не закрылось');
+      await p.waitForFunction(() => [...document.querySelectorAll('#admin .adm-table tbody tr:first-child td')].filter(td => td.dataset.label && td.offsetHeight).length >= 5);
+    } else assert.ok(await p.evaluate(() => document.querySelector('.adm-main').clientWidth > innerWidth * .7), 'раздел сжат');
     for (const s of ['users', 'projects', 'storage', 'library', 'settings', 'server', 'sso']) {
       at('управление: ' + s);
       await p.evaluate(x => { location.hash = '#/admin/' + x; }, s);
@@ -130,9 +147,17 @@ async function walk(browser, profile, login) {
     await p.waitForSelector('#home:not([hidden])'); assert.ok(await p.locator('#admin').isHidden(), 'управление не закрылось');
     await p.context().close();
 
+    at('«Что нового» прежнему пользователю');
+    p = await openPage(browser, profile, errors);
+    await start(p); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('xs-seen-version', '4.9'); }); await p.reload();
+    await p.waitForSelector('#whatsNewDialog[open]'); assert.strictEqual(await p.locator('.wn-ver').count(), 0, 'показали и старое');
+    await p.click('#whatsNewGo'); await p.reload(); await p.waitForTimeout(1200); assert.ok(!await p.evaluate(() => whatsNewDialog.open));
+    await p.context().close();
+
     at('без сети');
     p = await openPage(browser, profile, errors);
     await start(p, BASE + '?sw=1');
+    await p.waitForFunction(() => navigator.serviceWorker.controller, null, {timeout: 20000}); // установлен и ведёт страницу
     await p.waitForFunction(async () => {
       for (const k of await caches.keys()) if ((await (await caches.open(k)).keys()).filter(r => r.url.includes('/build/')).length >= 7) return true;
       return false;

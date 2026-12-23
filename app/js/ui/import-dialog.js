@@ -28,7 +28,7 @@
         <p class="im-summary" data-summary></p>
         <details class="im-prev"><summary>Предпросмотр первых строк</summary><div class="table-wrap"><table class="data-table im-table" data-prev></table></div></details>
       </div>
-      <footer class="dialog-foot"><span class="muted small">Отменить импорт потом — Ctrl+Z.</span><span class="spacer"></span><button class="btn" data-close>Отмена</button><button class="btn primary" data-go>Загрузить</button></footer>`;
+      <footer class="dialog-foot"><span class="muted small d-only">Отменить импорт потом — Ctrl+Z.</span><span class="spacer"></span><button class="btn" data-close>Отмена</button><button class="btn primary" data-go>Загрузить</button></footer>`;
     document.body.append(dlg);
     dlg.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => dlg.close(); });
     dlg.querySelector('[data-header]').onchange = e => { state.plan = guess(e.target.checked); render(); };
@@ -151,7 +151,7 @@
     if (result.added) parts.push('добавлено записей: ' + result.added);
     if (result.updated) parts.push('обновлено: ' + result.updated);
     if (result.skipped) parts.push('повторов пропущено: ' + result.skipped);
-    UI.toast((parts.join(', ') || 'Ничего не изменилось') + '. Отменить — Ctrl+Z.');
+    UI.toast((parts.join(', ') || 'Ничего не изменилось') + '.' + UI.undoHint());
     resolve(result);
   }
 

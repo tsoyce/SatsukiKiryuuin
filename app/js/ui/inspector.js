@@ -256,7 +256,7 @@
     for (const [p, label] of [['width', 'Ширина'], ['height', 'Высота']]) { const l = h('label', '', label + ', мм'); l.append(numInput(doc.page[p], v => { doc.page[p] = v; }, 'page:' + p, {step: 1, min: 10, max: 2000})); g.append(l); }
     const rot = h('label', '', '&nbsp;'); rot.append(button('⟲ Повернуть', () => { UI.edit(() => { [doc.page.width, doc.page.height] = [doc.page.height, doc.page.width]; }); UI.Stage.fit(); }));
     rot.style.gridColumn = 'span 2'; g.append(rot); box.append(g);
-    box.append(h('p', 'note', 'Элементы не сдвигаются при смене размера — поправьте их положение мышью.'));
+    box.append(h('p', 'note', 'Элементы не сдвигаются при смене размера — поправьте их положение' + (UI.touch() ? '.' : ' мышью.')));
 
     section('Сторона «' + side.name + '»');
     row('Название', textInput(side.name, v => { side.name = v; }, 'side:name'));
@@ -284,7 +284,7 @@
     box.append(facts);
 
     section('Подсказки');
-    box.append(h('p', 'note', 'Выделите элемент мышью, чтобы изменить его. Стрелки — сдвиг на 0,5 мм (с Shift — 5 мм), Alt при перетаскивании — без привязки, Ctrl+D — копия, Delete — удалить, PageUp/PageDown — соседняя запись, Ctrl+колёсико — масштаб.'));
+    box.append(h('p', 'note', UI.touch() ? 'Нажмите на элемент макета, чтобы изменить его. Тяните — чтобы передвинуть.' : 'Выделите элемент мышью, чтобы изменить его. Стрелки — сдвиг на 0,5 мм (с Shift — 5 мм), Alt при перетаскивании — без привязки, Ctrl+D — копия, Delete — удалить, PageUp/PageDown — соседняя запись, Ctrl+колёсико — масштаб.'));
   }
 
   /* ---------- общие панели ---------- */
@@ -338,7 +338,7 @@
     row('Непрозрачность', numInput(Math.round((same('opacity') === '' ? 1 : same('opacity')) * 100), v => { for (const e of els) e.opacity = v / 100; }, 'multi:op', {step: 5, min: 0, max: 100}), h('span', 'muted small', '%'));
     row('', check('видимы', els.every(e => e.visible), v => { for (const e of els) e.visible = v; }, 'multi:vis'), check('закреплены', els.every(e => e.locked), v => { for (const e of els) e.locked = v; }, 'multi:lock'));
     box.append(actionBar());
-    box.append(h('p', 'note', 'Двигайте выделенное вместе мышью или стрелками. Ctrl+G — сгруппировать, чтобы дальше выделять одним кликом.'));
+    box.append(h('p', 'note', UI.touch() ? 'Выделенное двигается вместе.' : 'Двигайте выделенное вместе мышью или стрелками. Ctrl+G — сгруппировать, чтобы дальше выделять одним кликом.'));
   }
 
   function render() {

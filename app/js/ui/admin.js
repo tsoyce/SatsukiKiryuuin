@@ -97,10 +97,32 @@
         <nav class="adm-nav" aria-label="Разделы админки"></nav>
         <div class="adm-side-foot"><a class="adm-back" href="#/">${I('chevronLeft', 15)}К проектам</a><span class="adm-me"></span></div>
       </aside>
-      <main class="adm-main"><header class="adm-head"><div class="adm-head-t"><h1></h1><p class="adm-sub muted"></p></div><div class="adm-head-actions"></div></header><div class="adm-body" tabindex="-1"></div></main>`;
+      <div class="adm-scrim" aria-hidden="true"></div>
+      <main class="adm-main"><header class="adm-head"><button class="btn icon adm-burger m-only" type="button" aria-label="Разделы админки" aria-expanded="false">${I('menu', 18)}</button><div class="adm-head-t"><h1></h1><p class="adm-sub muted"></p></div><div class="adm-head-actions"></div></header><div class="adm-body" tabindex="-1"></div></main>`;
     XS.Icons.hydrate?.(root);
     built = true;
     buildNav();
+    root.querySelector('.adm-burger').onclick = () => menu(true);
+    root.querySelector('.adm-scrim').onclick = () => menu(false);
+    root.querySelector('.adm-side').addEventListener('click', e => { if (e.target.closest('a')) menu(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+    // На телефоне таблица становится карточками (admin.css): каждой ячейке нужна подпись её столбца.
+    new MutationObserver(() => labelCells(root)).observe(root.querySelector('.adm-body'), {childList: true, subtree: true});
+  }
+  /* Меню разделов на телефоне выезжает слева (4.9): в ленте были видны три раздела из одиннадцати. */
+  function menu(on) {
+    const root = $('admin');
+    if (root.classList.contains('nav-open') === on) return;
+    root.classList.toggle('nav-open', on);
+    const burger = root.querySelector('.adm-burger');
+    burger.setAttribute('aria-expanded', String(on));
+    if (on) root.querySelector('.adm-nav a.on')?.focus(); else if (!root.hidden) burger.focus();
+  }
+  function labelCells(root) {
+    root.querySelectorAll('.adm-table:not(.compact)').forEach(t => {
+      const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+      t.querySelectorAll('tbody td:not([data-label]):not([colspan])').forEach(td => { td.dataset.label = heads[td.cellIndex] || ''; td.classList.toggle('is-empty', !td.textContent.trim() && !td.querySelector('button, svg, img')); });
+    });
   }
   function buildNav() {
     const nav = $('admin').querySelector('.adm-nav');
@@ -123,7 +145,7 @@
     if (first) UI.Motion?.screen(root);
     if (current !== def.id) root.querySelector('.adm-drawer')?.remove();
     document.querySelectorAll('dialog.adm-modal').forEach(d => d.close()); // окна прошлого раздела
-    current = def.id; buildNav();
+    current = def.id; buildNav(); menu(false);
     root.querySelector('.adm-me').innerHTML = H.avatar(u) + '<span>' + esc(u.name || u.login) + '</span>';
     root.querySelector('h1').textContent = def.title;
     root.querySelector('.adm-sub').textContent = def.sub || '';
@@ -233,6 +255,10 @@
       <section class="adm-card"><h3>Главная страница</h3>
         ${H.field('Название сайта', 'siteName', 'text', sys.siteName, 'maxlength="100"')}
         <label class="adm-f"><span>Объявление над списком проектов</span><textarea name="notice" rows="2" maxlength="500" placeholder="Например: 1 декабря с 10 до 12 — профилактика.">${esc(sys.notice)}</textarea><small>Пусто — объявления нет.</small></label>
+      </section>
+      <section class="adm-card"><h3>Анкеты гостей</h3>
+        ${H.field('Кто обрабатывает данные', 'dataOperator', 'text', sys.dataOperator, 'maxlength="200" placeholder="Название организации"', 'Имя появится рядом с согласием в анкете.')}
+        ${H.field('Ссылка на политику обработки данных', 'privacyUrl', 'url', sys.privacyUrl, 'maxlength="500" placeholder="https://…"', 'Пусто — в анкете останется только согласие.')}
       </section>
       <section class="adm-card"><h3>Хранение</h3>
         <div class="adm-row3">

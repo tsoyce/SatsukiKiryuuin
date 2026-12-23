@@ -143,7 +143,7 @@ final class Forms
     }
     public static function publicGet(array $p): array
     {
-        return self::view(self::byToken($p['token']));
+        return self::view(self::byToken($p['token'])) + ['operator' => Settings::system('dataOperator'), 'privacyUrl' => Settings::system('privacyUrl')];
     }
     public static function submit(array $p): array
     {
@@ -171,7 +171,8 @@ final class Forms
             $out[$field['column']] = $v;
         }
         if (!array_filter($out, fn($v) => $v !== '')) throw new HttpError(422, 'Анкета пустая.');
-        App::q('INSERT INTO form_responses (form_id, answers, ip, created_at) VALUES (?,?,?,?)', [$f['id'], json_encode($out, JSON_UNESCAPED_UNICODE), $ip, App::now()]);
+        if (($b['consent'] ?? false) !== true) throw new HttpError(422, 'Отметьте согласие на обработку данных. Если отметки нет, обновите страницу.', ['field' => 'consent']);
+        App::q('INSERT INTO form_responses (form_id, answers, ip, consent_at, created_at) VALUES (?,?,?,?,?)', [$f['id'], json_encode($out, JSON_UNESCAPED_UNICODE), $ip, App::now(), App::now()]);
         return ['ok' => true];
     }
 

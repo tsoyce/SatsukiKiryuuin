@@ -86,19 +86,35 @@
     if (!user) { scope = 'local'; return; }
     box.replaceChildren(...SCOPES.map(([id, label, icon]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'scope' + (id === scope ? ' active' : '');
-      b.innerHTML = XS.Icons.icon(icon, 15) + label; b.onclick = UI.safe(async () => { scope = id; await render(); });
+      b.innerHTML = XS.Icons.icon(icon, 15) + label; b.onclick = UI.safe(async () => { scope = id; showAll = false; await render(); });
       return b;
     }));
   }
+  /* 4.9: у кого есть проекты, видит сначала их, а баннер и шаблоны — ниже. Порядок решаем по прошлому разу
+   * (чтобы страница не прыгала) и правим, когда пришёл список. Пустой раздел, открытый вручную, порядок не меняет. */
+  const FIRST = 'xs-projects-first', whose = () => FIRST + ':' + (XS.Api?.user()?.login || '');
+  let showAll = false;
+  const remembered = () => { try { return localStorage.getItem(whose()) === '1'; } catch (e) { return false; } };
+  function projectsFirst(on) {
+    const home = $('home'), mine = $('homeProjects'), create = $('homeCreate');
+    if (home.classList.contains('projects-first') !== on) { home.classList.toggle('projects-first', on); if (on) create.before(mine); else create.after(mine); }
+    $('goCreate').hidden = !on;
+  }
   async function render() {
     renderPresets();
+    projectsFirst(remembered());
     const user = XS.Api?.user();
     if (user && !render.started) { render.started = true; scope = 'mine'; }
     if (!user) scope = 'local';
     renderScopes();
     if (scope !== 'local') UI.Motion?.skeleton($('projectGrid'), Math.min(6, Math.max(2, projects.length || 4)));
+    let loaded = true;
     try { projects = scope === 'local' ? await XS.Store.local.list() : await XS.Store.remote.list(scope); }
-    catch (e) { UI.toast(e.message, true); projects = []; }
+    catch (e) { UI.toast(e.message, true); projects = []; loaded = false; } // сбой связи — не повод считать, что проектов нет
+    if (loaded && scope !== 'trash' && (projects.length || scope === (user ? 'mine' : 'local'))) {
+      projectsFirst(projects.length > 0);
+      try { localStorage.setItem(whose(), projects.length ? '1' : ''); } catch (e) { /* приватный режим */ }
+    }
     renderProjects();
     UI.Motion?.revealCards($('projectGrid'));
   }
@@ -118,7 +134,11 @@
       ? (user ? 'Эти проекты лежат только в этом браузере. Перенесите их в аккаунт — тогда они откроются на любом компьютере, появятся версии и совместная работа.' : 'Проекты хранятся в этом браузере. Для переноса на другой компьютер — «Проект → Сохранить файл проекта» или войдите в аккаунт.')
       : scope === 'trash' ? 'Проекты из корзины удаляются навсегда через ' + (XS.Api.state?.system?.trashDays || 30) + ' дн.' : scope === 'shared' ? 'Проекты коллег, к которым вам открыли доступ.' : 'Проекты в вашем аккаунте на сервере: открываются с любого компьютера, у каждого есть версии.';
     const acts = ACTS[scope] || ACTS.local;
-    grid.replaceChildren(...list.map(p => {
+    // Шаблоны под списком не должны уезжать на десятый экран: сначала два-три ряда, остальное по кнопке.
+    const rows = UI.Mobile?.isMobile() ? 3 : 2, fit = rows * Math.max(2, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    const cut = !showAll && !q && list.length > fit;
+    $('projectAll').hidden = !cut; $('projectAll').textContent = 'Показать все: ' + list.length;
+    grid.replaceChildren(...(cut ? list.slice(0, fit) : list).map(p => {
       const card = document.createElement('div');
       card.className = 'project';
       const date = new Date(scope === 'trash' ? p.deletedAt : p.updatedAt);
@@ -152,7 +172,7 @@
       const [title, text] = projects.length ? ['Ничего не найдено', 'Попробуйте другое слово или очистите поиск.']
         : scope === 'trash' ? ['Корзина пуста', 'Удалённые проекты будут лежать здесь, пока их не восстановят.']
         : scope === 'shared' ? ['Пока пусто', 'Когда коллега откроет вам доступ к проекту, он появится здесь.']
-        : ['Пока нет проектов', 'Выберите шаблон выше или перетащите свой PDF — первый проект появится здесь.'];
+        : ['Пока нет проектов', 'Выберите шаблон или загрузите свой PDF — первый проект появится здесь.'];
       grid.innerHTML = `<div class="empty-brand"><span class="portrait">${XS.Icons.logo(56)}</span><span><b>${title}</b>${text}</span>${XS.Icons.emblem ? XS.Icons.emblem(40) : ''}</div>`;
     }
   }
@@ -184,6 +204,8 @@
 
   function init() {
     $('projectSearch').oninput = renderProjects;
+    $('projectAll').onclick = () => { showAll = true; renderProjects(); };
+    $('goCreate').onclick = () => $('homeCreate').scrollIntoView({behavior: UI.Motion?.reduced() ? 'auto' : 'smooth'});
     $('migrateAll').onclick = UI.safe(async () => { if (confirm('Перенести все проекты из этого браузера (' + projects.length + ') в аккаунт? После загрузки они удалятся из браузера.')) await migrate(projects); });
     $('openProjectFile').onchange = UI.safe(async e => {
       const f = e.target.files[0]; e.target.value = '';

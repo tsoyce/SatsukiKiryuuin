@@ -38,6 +38,7 @@
 
   async function draw() {
     const doc = S.doc, my = ++gen, kk = k(), dpr = global.devicePixelRatio || 1;
+    if (!doc) return; // проект закрыли раньше, чем дошёл кадр (4.9)
     await XS.Fonts.ensureForDoc(doc);
     if (my !== gen || doc !== S.doc) return;
     const scene = XS.Scene.build(doc, S.side, UI.row(), S.row);

@@ -18,6 +18,9 @@
       t.classList.add('leaving'); toastTimer = setTimeout(() => { t.hidden = true; t.classList.remove('leaving'); }, 190);
     }, error ? 7000 : 3500);
   };
+  /* Телефон или планшет без мыши: подсказки про клавиши и правую кнопку там ни к чему (4.9). */
+  UI.touch = () => global.matchMedia('(max-width: 820px), (hover: none) and (pointer: coarse)').matches;
+  UI.undoHint = () => UI.touch() ? ' Отменить — стрелка сверху.' : ' Отменить — Ctrl+Z.';
   UI.busyText = text => { $('busyText').textContent = text; };
   /* Проект открылся, но часть файлов (фон, картинки, шрифты) не пришла с сервера — говорим об этом прямо. */
   UI.warnMissingFiles = doc => {
@@ -147,7 +150,11 @@
     if (entering) UI.Motion?.screen($('editor'));
     UI.Mobile?.close();
     const hash = link ? '#/link/' + link : '#/doc/' + doc.id;
-    if (location.hash !== hash) history.replaceState(null, '', hash);
+    // 4.9: проект — отдельная запись в истории, «Назад» браузера ведёт к списку. Копия проекта сменяет запись, а не добавляет.
+    if (location.hash !== hash) {
+      if (entering) history.pushState({xsHome: true}, '', hash);
+      else history.replaceState(history.state, '', hash);
+    }
     document.body.classList.toggle('read-only', S.readOnly);
     document.title = doc.title + ' — XSatsu Студия';
     setSaveState('Сохранено');
@@ -155,6 +162,14 @@
     requestAnimationFrame(() => UI.Stage.fit());
   };
   UI.create = async doc => { await XS.Store.create(doc, await thumbnail(doc)); await UI.open(doc); };
+  /* Шаг назад по истории без повторной отрисовки: route() в boot.js пропускает вызванный им hashchange. */
+  UI.stepBack = () => new Promise(resolve => {
+    UI.steppingBack = true;
+    const done = () => { clearTimeout(timer); global.removeEventListener('hashchange', done); UI.steppingBack = false; resolve(); };
+    const timer = setTimeout(done, 1000);
+    global.addEventListener('hashchange', done);
+    history.back();
+  });
   UI.goHome = async () => {
     if (S.doc) { S.doc.data.current = S.row; await UI.flush(); }
     S.doc = null; S.readOnly = false; S.link = '';
@@ -162,7 +177,12 @@
     $('editor').hidden = true; $('home').hidden = false;
     UI.Mobile?.close();
     UI.Motion?.screen($('home'));
-    history.replaceState(null, '', '#/');
+    // Лого и «Назад» ведут в одно место: если под проектом в истории лежит список — возвращаемся к нему, а не кладём второй.
+    // По «Назад» адрес уже сменился, и трогать его не нужно.
+    if (/^#\/(doc|link)\//.test(location.hash)) {
+      if (history.state?.xsHome) await UI.stepBack();
+      else history.replaceState(null, '', '#/');
+    }
     document.title = 'XSatsu Студия';
     await UI.Home.render();
   };

@@ -45,7 +45,7 @@
   const r2 = v => +v.toFixed(2);
 
   function need(min = 1) {
-    if (S.selection.length < min) { UI.toast(min > 1 ? 'Выделите хотя бы ' + min + ' элемента (Shift-клик или рамкой).' : 'Сначала выделите элемент.', true); return false; }
+    if (S.selection.length < min) { UI.toast(min > 1 ? 'Выделите хотя бы ' + min + ' элемента' + (UI.touch() ? ' в панели «Слои».' : ' (Shift-клик или рамкой).') : 'Сначала выделите элемент.', true); return false; }
     return true;
   }
 
@@ -81,7 +81,7 @@
     for (const e of els) if (e.type === 'image' && /^asset:/.test(e.src)) { const a = S.doc.assets[e.src.slice(6)]; if (a) assets[a.id] = a; }
     clipboard = {kind: 'xsatsu-elements', els, groups, assets, from: S.doc.id + ':' + S.side};
     try { localStorage.setItem(CLIP_KEY, JSON.stringify(clipboard)); } catch (e) { /* большие картинки не влезли — останется буфер этой вкладки */ }
-    UI.toast('Скопировано: ' + els.length + '. Вставка — Ctrl+V, можно в другую сторону или проект.');
+    UI.toast('Скопировано: ' + els.length + '. ' + (UI.touch() ? 'Вставить можно и в другую сторону или проект.' : 'Вставка — Ctrl+V, можно в другую сторону или проект.'));
     return true;
   }
   function cut() { if (copy()) { clipboard.cut = true; try { localStorage.setItem(CLIP_KEY, JSON.stringify(clipboard)); } catch (e) {} remove(); } }
@@ -91,7 +91,7 @@
   }
   function paste() {
     const clip = readClipboard();
-    if (!clip || !clip.els?.length) return UI.toast('Буфер пуст: сначала скопируйте элементы (Ctrl+C).', true);
+    if (!clip || !clip.els?.length) return UI.toast('Буфер пуст: сначала скопируйте элементы' + (UI.touch() ? '.' : ' (Ctrl+C).'), true);
     const sameSide = clip.from === S.doc.id + ':' + S.side && !clip.cut;
     const off = sameSide ? 3 : 0;
     UI.edit(d => {
