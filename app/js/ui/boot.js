@@ -71,6 +71,11 @@
     // Админка: отдельный экран. Открытый проект сначала сохраняем и закрываем (адрес не трогаем).
     if (/^#\/admin(\/|$)/.test(location.hash)) {
       if (S.doc) { S.doc.data.current = S.row; await UI.flush(); S.doc = null; S.readOnly = false; S.link = ''; document.body.classList.remove('read-only'); UI.Mobile?.close(); }
+      if (!UI.Admin) {
+        try { await UI.busy('Открываем управление…', () => XS.lib('admin')); }
+        catch (e) { location.replace('#/'); throw e; } // без сети: главная, а не пустой экран
+        if (!/^#\/admin(\/|$)/.test(location.hash)) return; // пока грузилось, ушли в другое место
+      }
       await UI.Admin.route(location.hash);
       return;
     }
@@ -88,7 +93,6 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    if (!global.PDFLib || !global.fontkit) { document.body.innerHTML = '<p style="padding:24px;font:16px sans-serif">Не загрузились библиотеки из папки vendor/. Проверьте, что скопирована вся папка приложения.</p>'; return; }
     XS.Icons.hydrate();
     initTopbar();
     UI.Stage.init(); UI.Layers.init(); UI.Data.init(); UI.Photos.init(); UI.ExportDialog.init(); UI.Home.init(); UI.Keys.init(); UI.Settings.init();

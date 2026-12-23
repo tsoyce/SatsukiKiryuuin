@@ -14,42 +14,26 @@
     return b;
   }
 
-  /* Превью шаблонов: рисуются по очереди, когда карточка видна; хранятся в localStorage. */
+  /* Превью шаблонов — готовые картинки presets/thumbs/<id>.webp (tools/build-preset-thumbs.cjs): на главной не нужны
+   * ни библиотека шрифтов, ни сами шрифты и фоны. Картинки нет (новый шаблон) — рисуем сами, по очереди. */
   const thumbs = (() => {
-    const VERSION = 'v4.0', jobs = [];
-    let running = false;
-    const keyOf = id => 'xs-thumb:' + VERSION + ':' + id;
-    const show = (el, url) => { el.innerHTML = '<img alt="" src="' + url + '">'; };
-    async function run() {
-      if (running) return;
-      running = true;
-      while (jobs.length) {
-        const {el, id, make} = jobs.shift();
-        try {
-          const doc = await make();
-          await XS.Fonts.ensureForDoc(doc);
-          const scene = XS.Scene.build(doc, 0, doc.data.rows[0] || null, 0);
-          const dpi = 25.4 * 150 / Math.max(doc.page.width, doc.page.height);
-          const c = await XS.CanvasRender.toCanvas(scene, dpi);
-          const url = c.toDataURL('image/jpeg', 0.82);
-          try { localStorage.setItem(keyOf(id), url); } catch (e) { /* место кончилось — просто не кэшируем */ }
-          show(el, url);
-        } catch (e) { console.warn('Превью шаблона', id, e); }
-        await XS.pause();
-      }
-      running = false;
+    let chain = Promise.resolve();
+    const show = (el, url, onerror) => {
+      const img = new Image(); img.alt = ''; img.loading = 'lazy'; img.onerror = onerror || null; img.src = url;
+      el.replaceChildren(img);
+    };
+    async function draw(el, id, make) {
+      try { show(el, await UI.presetThumb(make, 150, 'image/jpeg')); }
+      catch (e) { console.warn('Превью шаблона', id, e); }
     }
-    const io = global.IntersectionObserver ? new IntersectionObserver(entries => {
-      for (const en of entries) if (en.isIntersecting) { io.unobserve(en.target); jobs.push(en.target._job); run(); }
-    }, {rootMargin: '200px'}) : null;
-    function queue(el, id, make) {
-      const cached = (() => { try { return localStorage.getItem(keyOf(id)); } catch (e) { return null; } })();
-      if (cached) return show(el, cached);
-      el._job = {el, id, make};
-      if (io) io.observe(el); else { jobs.push(el._job); run(); }
-    }
-    return {queue};
+    return {queue: (el, id, make) => show(el, 'presets/thumbs/' + id + '.webp', () => { chain = chain.then(() => draw(el, id, make)); })};
   })();
+  UI.presetThumb = async (make, px, mime) => {
+    const doc = await make();
+    await XS.Fonts.ensureForDoc(doc);
+    const scene = XS.Scene.build(doc, 0, doc.data.rows[0] || null, 0);
+    return (await XS.CanvasRender.toCanvas(scene, 25.4 * px / Math.max(doc.page.width, doc.page.height))).toDataURL(mime, 0.82);
+  };
   function renderPresets() {
     const grid = $('presetGrid');
     grid.replaceChildren(

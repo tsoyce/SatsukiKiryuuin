@@ -50,16 +50,17 @@
   async function draw(newToken = '') {
     const body = $('formsDialog').querySelector('.dialog-body');
     const {forms} = await Api().call('GET', route());
+    const ro = S.readOnly; // просмотр: видно анкету и ссылку, ответы и управление — у редакторов
     const list = forms.map(f => `<li class="form-card${f.open ? '' : ' closed'}" data-id="${f.id}">
         <div class="form-card-main">
           <b>${esc(f.title)}</b><span class="muted small">${f.fields.map(x => esc(x.label)).join(' · ')}</span>
           <span class="small">${f.open ? '<span class="dot ok"></span>принимает ответы' : '<span class="dot"></span>закрыта'} · ответов: <b>${f.responses}</b>${f.pending ? ' · <b class="accent">новых: ' + f.pending + '</b>' : ''}</span>
           <div class="row-form-inline"><input type="text" class="copy-input" readonly value="${esc(formUrl(f.token))}"><button type="button" class="btn small" data-copy>${I('copy')}Копировать</button><a class="btn small" target="_blank" rel="noopener" href="${esc(formUrl(f.token))}">${I('link')}Открыть</a></div>
-          <div class="insp-actions">
+          ${ro ? '' : `<div class="insp-actions">
             <button type="button" class="btn small primary" data-pull ${f.pending ? '' : 'disabled'}>${I('download')}Забрать ответы${f.pending ? ' (' + f.pending + ')' : ''}</button>
             <button type="button" class="btn small" data-toggle>${f.isOpen ? 'Закрыть приём' : 'Открыть приём'}</button>
             <button type="button" class="btn small danger" data-del>${I('trash')}Удалить</button>
-          </div>
+          </div>`}
         </div>
         <div class="form-card-qr" title="QR-код анкеты — распечатайте на афише">${qrSvg(formUrl(f.token))}</div>
       </li>`).join('');
@@ -67,7 +68,8 @@
     body.innerHTML = `<p class="note">Гости открывают ссылку (или QR-код на афише) и заполняют анкету без регистрации. Каждый ответ становится записью проекта — с бейджем, пригласительным или сертификатом. Поля анкеты — это столбцы таблицы.</p>
       ${newToken ? `<p class="ok-line">${I('check', 16)} Анкета создана — ссылку можно отправлять.</p>` : ''}
       ${forms.length ? '<ul class="plain-list forms-list">' + list + '</ul>' : ''}
-      <details class="form-new" ${forms.length ? '' : 'open'}><summary><b>${I('plus')} Новая анкета</b></summary>
+      ${ro ? '<p class="note">Проект открыт только для просмотра. Ответы видят и анкетами управляют те, кому разрешено его править.</p>' : ''}
+      <details class="form-new" ${ro ? 'hidden' : ''} ${forms.length ? '' : 'open'}><summary><b>${I('plus')} Новая анкета</b></summary>
         <label class="f wide"><span>Заголовок</span><input type="text" id="fnTitle" value="${esc('Регистрация: ' + S.doc.title)}"></label>
         <label class="f wide"><span>Пояснение для гостей</span><textarea id="fnIntro" rows="2" placeholder="Дата, место, что будет. Например: «12 ноября, 13:30, ауд. L300. После регистрации вы получите именной бейдж»."></textarea></label>
         <table class="form-fields"><thead><tr><th></th><th>Столбец → вопрос</th><th>Тип</th><th>Обяз.</th><th>Варианты (для выбора, через запятую)</th></tr></thead><tbody>
@@ -80,6 +82,7 @@
     body.querySelectorAll('[data-copy]').forEach(b => { b.onclick = () => { const i = b.parentElement.querySelector('input'); i.select(); navigator.clipboard?.writeText(i.value); UI.toast('Ссылка скопирована.'); }; });
     body.querySelectorAll('.form-card').forEach(card => {
       const id = card.dataset.id, f = forms.find(x => String(x.id) === id);
+      if (ro) return;
       card.querySelector('[data-pull]').onclick = UI.safe(() => pull(f));
       card.querySelector('[data-toggle]').onclick = UI.safe(async () => { await Api().call('PATCH', route(id), {isOpen: !f.isOpen}); await draw(); });
       card.querySelector('[data-del]').onclick = UI.safe(async () => { if (!confirm('Удалить анкету «' + f.title + '»? Ссылка перестанет работать; уже перенесённые записи останутся в проекте.')) return; await Api().call('DELETE', route(id)); await draw(); });

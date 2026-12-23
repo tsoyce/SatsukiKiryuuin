@@ -277,7 +277,7 @@ const out = path.join(__dirname, 'out'); fs.mkdirSync(out, {recursive: true});
   assert.deepStrictEqual([fntN.fonts[0].source, fntN.fonts[0].category], ['google', 'd'], 'источник и категория шрифта сохраняются');
   const famT = XS.Fonts.families(fntN).find(f => f.family === 'Тестовый Google');
   assert.deepStrictEqual([famT.category, famT.source, famT.variants], ['Акцидентный', 'google', ['regular']]);
-  const insp = XS.Fonts.inspect(XS.dataUrlToBytes(lob).bytes);
+  const insp = await XS.Fonts.inspect(XS.dataUrlToBytes(lob).bytes);
   assert.deepStrictEqual([insp.family, insp.variant, insp.cyrillic], ['Lobster', 'regular', true]);
   fntN.sides[0].elements = [XS.Model.element('text', {text: 'Привет, шрифт', font: 'Тестовый Google', bold: true})];
   assert.strictEqual(XS.Fonts.usage(fntN, 'Тестовый Google'), 1);

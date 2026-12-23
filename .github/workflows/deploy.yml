@@ -1,0 +1,147 @@
+name: Выкладка
+
+# v4.8: слияние в main с зелёным CI само уезжает на сервер: сборка → архив по SSH → xsatsu-deploy
+# (tools/deploy/xsatsu-deploy.sh, принудительная команда ключа): копия, миграции, замена, проверка живого сайта,
+# возврат прошлой версии при неудаче. Та же версия, что на сайте (слились тесты или документы), — выкладки нет.
+# Вручную: Actions → «Выкладка» → Run workflow: «выложить» текущий main или «откатить» на прошлую версию.
+# Ключ и секреты — docs/DEPLOY.md, «Автовыкладка». Без секретов прогон ничего не делает.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Что сделать'
+        type: choice
+        options: [выложить, откатить]
+        default: выложить
+      force:
+        description: 'Выложить, даже если на сервере та же версия'
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy:
+    name: Выкладка на сервер
+    runs-on: ubuntu-latest
+    environment: production
+    # Только зелёный CI по пушу в main этого же репозитория — не PR и не форк.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    env:
+      FORCE: ${{ inputs.force && '1' || '' }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - name: Есть ли секреты
+        id: keys
+        env:
+          K: ${{ secrets.DEPLOY_SSH_KEY }}
+          T: ${{ secrets.DEPLOY_TARGET }}
+          H: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -n "$K" ] && [ -n "$T" ] && [ -n "$H" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "::notice title=Автовыкладка не настроена::Нет секретов DEPLOY_SSH_KEY, DEPLOY_TARGET, DEPLOY_KNOWN_HOSTS (docs/DEPLOY.md)"; fi
+
+      - name: Какой коммит
+        if: steps.keys.outputs.ok == '1' && env.ACTION != 'откатить'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          sha="$RUN_SHA"
+          if [ -z "$sha" ]; then
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&status=success&per_page=1" --jq .total_count)
+            [ "${ok:-0}" -ge 1 ] || { echo "::error::На main ($sha) нет зелёного CI"; exit 1; }
+          fi
+          echo "SHA=$sha" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        if: env.SHA != ''
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: env.SHA != ''
+        with:
+          node-version: 22
+
+      - name: Сборка
+        if: env.SHA != ''
+        run: |
+          v=$(sed -nE "s/.*const VERSION = '([0-9]+\.[0-9]+\.[0-9]+)'.*/\1/p" server/src/App.php)
+          [ -n "$v" ] || { echo "::error::Не нашёл VERSION в server/src/App.php"; exit 1; }
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          node tools/build.cjs "$RUNNER_TEMP/release/app"
+          cp -r server "$RUNNER_TEMP/release/server"
+          tar -czf "$RUNNER_TEMP/release.tar.gz" -C "$RUNNER_TEMP/release" app server
+
+      - name: Ключ и отпечаток сервера
+        if: steps.keys.outputs.ok == '1'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # Адрес сервера — отдельно от user@: в сообщениях ssh он стоит без пользователя.
+          echo "::add-mask::${DEPLOY_TARGET#*@}"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          cat > "$RUNNER_TEMP/remote" <<'SH'
+          #!/bin/bash
+          exec ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 "$DEPLOY_TARGET" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/remote"
+
+      - name: Откат
+        if: steps.keys.outputs.ok == '1' && env.ACTION == 'откатить'
+        env:
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/remote" rollback < /dev/null 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+
+      - name: Выкладка
+        if: env.SHA != ''
+        env:
+          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
+        run: |
+          set +e
+          out=$("$RUNNER_TEMP/remote" check < /dev/null 2>&1); echo "$out"
+          was=$(printf '%s' "$out" | grep -oE 'на сайте [0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          if [ "$was" = "$VERSION" ] && [ -z "$FORCE" ]; then echo "::notice title=Уже выложено::На сайте $VERSION"; exit 0; fi
+          for try in 1 2 3; do
+            "$RUNNER_TEMP/remote" "deploy $VERSION" < "$RUNNER_TEMP/release.tar.gz" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+            rc=${PIPESTATUS[0]}
+            # Начатую выкладку вслепую не повторяем: повтор — только если до сервера не дошли.
+            if [ "$rc" -eq 0 ] || grep -q '== было' "$RUNNER_TEMP/deploy.log"; then break; fi
+            echo "до сервера не дошли (попытка $try)"; sleep 10
+          done
+          exit "$rc"
+
+      - name: Итог аннотацией
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/deploy.log"; [ -s "$log" ] || exit 0
+          msg=$(grep -E '^(==|  )' "$log" | head -40 | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')
+          if grep -q '== готово' "$log"; then echo "::notice title=Сайт обновлён::$msg"; else echo "::error title=Выкладка не завершилась::$msg"; fi
+
+      - name: Убрать ключ
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

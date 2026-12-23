@@ -102,9 +102,8 @@
     if (faces.has(choice.key)) return faces.get(choice.key);
     if (loading.has(choice.key)) return loading.get(choice.key);
     const task = (async () => {
-      if (!global.fontkit) throw new Error('Не загружена библиотека шрифтов (vendor/fontkit.umd.min.js).');
-      const bytes = /^data:/.test(choice.source) ? XS.dataUrlToBytes(choice.source).bytes : await XS.fetchBytes(choice.source);
-      const fk = global.fontkit.create(bytes);
+      const [fontkit, bytes] = await Promise.all([XS.lib('fontkit'), /^data:/.test(choice.source) ? XS.dataUrlToBytes(choice.source).bytes : XS.fetchBytes(choice.source)]);
+      const fk = fontkit.create(bytes);
       const css = 'xs-font-' + (++counter);
       if (global.FontFace && global.document) {
         const face = new FontFace(css, bytes.slice().buffer);
@@ -134,9 +133,10 @@
   }
 
   /* Проверка загружаемого файла шрифта: семейство и начертание. */
-  function inspect(bytes) {
+  async function inspect(bytes) {
+    const fontkit = await XS.lib('fontkit');
     let fk;
-    try { fk = global.fontkit.create(bytes); } catch (e) { throw new Error('Файл не похож на шрифт (нужен TTF, OTF, WOFF или WOFF2).'); }
+    try { fk = fontkit.create(bytes); } catch (e) { throw new Error('Файл не похож на шрифт (нужен TTF, OTF, WOFF или WOFF2).'); }
     if (fk.fonts && !fk.familyName) throw new Error('Это коллекция шрифтов (TTC) — в PDF её встроить нельзя. Возьмите отдельный файл TTF или OTF.');
     const sub = String(fk.subfamilyName || '').toLowerCase();
     const os2 = fk['OS/2'] || {};

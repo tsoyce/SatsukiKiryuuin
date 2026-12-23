@@ -9,6 +9,7 @@
 /home/tsoy/sites/o.utmns.ru/        web-root (nginx): содержимое app/ + api/index.php и sso/*.php (по 3 строки, подключают сервер)
 /home/tsoy/xsatsu/config.php        настройки: пароль базы, код установки (не в git, права 640)
 /home/tsoy/xsatsu/server/           код сервера: src/, public/, migrations/, bin/
+/home/tsoy/xsatsu/prev/             прошлая версия сайта и сервера для отката
 /home/tsoy/xsatsu/storage/assets/   файлы проектов по SHA-256 (фоны, картинки, шрифты)
 /home/tsoy/xsatsu/storage/backups/  резервные копии (bin/backup.php, 14 дней)
 /home/tsoy/xsatsu/storage/font-cache/  кэш шрифтов Google Fonts (до 400 МБ, можно удалить в любой момент)
@@ -32,12 +33,35 @@ ssh root@45.131.40.141 'curl -fsSL https://raw.githubusercontent.com/tsoyce/Sats
 
 1. Находит PHP 8.4 (CLI) из BrainyCP и проверяет `pdo_mysql`.
 2. Первый раз создаёт базу и пользователя MariaDB (случайный пароль), `config.php` и **код установки** — печатает его.
-3. Обновляет `/home/tsoy/xsatsu/server`, применяет миграции (`bin/migrate.php`).
-4. Собирает новый сайт в `o.utmns.ru.new`, меняет местами со старым и удаляет старый.
-5. Проверяет `https://o.utmns.ru/api/index.php?r=v1/health`.
-6. С `--with-cron` — задачи для tsoy: резервная копия в 03:15, обслуживание в 04:30.
+3. Выкладывает код скриптом `tools/deploy/xsatsu-deploy.sh` (он же работает при автовыкладке): копия базы и файлов →
+   миграции → новый код на место старого → проверка живого сайта. Не ответил нужной версией — прошлая возвращается сама.
+4. С `--with-cron` — задачи для tsoy: резервная копия в 03:15, обслуживание в 04:30.
+5. С `--deploy-key "ssh-ed25519 …"` — включает автовыкладку (ниже).
 
 Настройки nginx, BrainyCP и PHP скрипт не меняет.
+
+### Автовыкладка
+
+Слияние в `main` с зелёным CI само уезжает на сервер (`.github/workflows/deploy.yml`), если версия в `server/src/App.php`
+новее той, что на сайте: **нет новой версии — нет выкладки**. Сайт собирается в GitHub Actions (`tools/build.cjs`):
+скрипты и стили склеены, PDF, шрифты и админка грузятся по надобности. Руками выкладывается несобранный `app/` — он тоже рабочий.
+
+Включить один раз:
+
+1. Сделать пару ключей: `ssh-keygen -t ed25519 -N '' -C xsatsu-deploy -f xsatsu-deploy`.
+2. На сервере: `server-install.sh <коммит> --with-cron --deploy-key "$(cat xsatsu-deploy.pub)"`. Ключ прописывается
+   с принудительной командой и `restrict`: им можно только `check`, `deploy X.Y.Z` и `rollback`.
+3. В GitHub, Settings → Environments → production: `DEPLOY_SSH_KEY` (закрытый ключ), `DEPLOY_TARGET` (`пользователь@сервер`),
+   `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 <сервер>`). Закрытый ключ после этого удалить.
+
+Без секретов прогон «Выкладка» ничего не делает. Правка самого `xsatsu-deploy.sh` попадает на сервер только через пункт 2:
+ключ GitHub заменить его не может.
+
+### Откат
+
+GitHub → Actions → «Выкладка» → Run workflow → «откатить», или на сервере `xsatsu-deploy rollback`. Возвращается код прошлой
+версии (`/home/tsoy/xsatsu/prev/`), повторный откат ведёт обратно. Базу откат не трогает: миграции только добавляют.
+Копия базы перед каждой выкладкой — в `storage/backups/`.
 
 ### Создание базы вручную (если нужно)
 
@@ -106,8 +130,6 @@ mysql xsatsu < xsatsu-<время>.sql
 cp -rn assets/. /home/tsoy/xsatsu/storage/assets/ && chown -R tsoy:tsoy /home/tsoy/xsatsu/storage/assets
 ```
 
-Откат: проекты в базе не зависят от версии сайта; для отката кода — снова `server-install.sh <старый коммит>`.
-
 ## Локальная разработка
 
 ```bash
@@ -116,14 +138,16 @@ XS_STORAGE_DIR=/tmp/xs XS_SETUP_TOKEN=dev XS_COOKIE_SECURE=0 XS_CONFIG=/none \
 php -S 127.0.0.1:8091 -t app tools/dev-router.php
 ```
 
-Тесты: `node tests/core.test.cjs` (ядро), `node tests/api.test.cjs` (API; нужна MariaDB, см. начало файла).
+Тесты: `node tests/core.test.cjs` (ядро), `node tests/api.test.cjs` (API; нужна MariaDB, см. начало файла),
+`node tests/browser.test.cjs` (собранный сайт в браузере: компьютер и телефон), `bash tests/deploy.test.sh` (выкладка и откат, от root).
+Посмотреть собранный сайт: `node tools/build.cjs /tmp/dist` и `-t /tmp/dist` вместо `-t app`.
 
 ## Версия 4: что учесть при выкладке
 
 - Миграция `002_forms.sql` (анкеты регистрации) применяется тем же `server-install.sh` автоматически; `v1/health` покажет `schema: 002_forms`, версию `4.0.0`.
 - Анкеты гостей открываются по адресу `https://o.utmns.ru/#/form/<код>` без входа, даже если на сайте выключен режим без аккаунта.
   Ответы ограничены: 30 в час с одного адреса, 5000 на анкету, длина ответа — 300 символов (абзац — 2000).
-- `app/sw.js` кэширует Студию для работы без сети. **При каждом релизе** меняйте `?v=` у скриптов в `index.html`
+- `app/sw.js` кэширует Студию для работы без сети. Сборка ставит отпечатки сама; для несобранной выкладки **при каждом релизе** меняйте `?v=` у скриптов в `index.html`
   и имя `CACHE` в `sw.js` — иначе часть пользователей один раз откроет прошлую версию скриптов. API (`/api/`) не кэшируется.
   На localhost service worker не включается (чтобы не мешать разработке); включить для проверки — `?sw=1` в адресе.
 - Импорт из Google Таблиц идёт из браузера пользователя напрямую в Google (сервер не участвует); таблица должна быть открыта по ссылке.

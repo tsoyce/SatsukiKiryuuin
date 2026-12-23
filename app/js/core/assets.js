@@ -22,11 +22,10 @@
     return images.get(k);
   }
 
-  function pdfjs() {
-    const lib = global.pdfjsLib;
-    if (!lib) throw new Error('Не загружен pdf.js (vendor/pdf.min.js).');
+  async function pdfjs() {
+    const lib = await XS.lib('pdfjs');
     if (!workerReady) {
-      lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+      lib.GlobalWorkerOptions.workerSrc = XS.libUrls('pdf-worker')[0];
       workerReady = true;
     }
     return lib;
@@ -34,7 +33,7 @@
   function pdfDoc(asset) {
     if (!asset.data) return Promise.reject(new Error('Файл «' + (asset.name || '') + '» не загрузился с сервера.'));
     if (!pdfDocs.has(asset.id)) {
-      const task = pdfjs().getDocument({data: XS.dataUrlToBytes(asset.data).bytes, isEvalSupported: false}).promise;
+      const task = pdfjs().then(lib => lib.getDocument({data: XS.dataUrlToBytes(asset.data).bytes, isEvalSupported: false}).promise);
       task.catch(() => pdfDocs.delete(asset.id));
       pdfDocs.set(asset.id, task);
     }
@@ -67,7 +66,7 @@
   }
   /* Размеры страниц PDF в мм (через pdf-lib, без рендера). */
   async function pdfInfo(dataUrl) {
-    const pdf = await global.PDFLib.PDFDocument.load(XS.dataUrlToBytes(dataUrl).bytes, {ignoreEncryption: true, updateMetadata: false});
+    const pdf = await (await XS.lib('pdf-lib')).PDFDocument.load(XS.dataUrlToBytes(dataUrl).bytes, {ignoreEncryption: true, updateMetadata: false});
     return pdf.getPages().map(p => { const {width, height} = p.getSize(); return {width: width * XS.MM_PER_PT, height: height * XS.MM_PER_PT}; });
   }
   /* Тип картинки по первым байтам: файлы с телефона и из архивов часто приходят без типа или с чужим расширением. */

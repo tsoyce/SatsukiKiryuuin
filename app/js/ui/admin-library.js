@@ -96,7 +96,7 @@
         for (const file of files) {
           try {
             const bytes = new Uint8Array(await file.arrayBuffer());
-            const info = XS.Fonts.inspect(bytes);
+            const info = await XS.Fonts.inspect(bytes);
             if (!info.cyrillic) UI.toast('В «' + info.family + '» нет кириллицы — русский текст будет пропадать.', true);
             if (info.restricted) UI.toast('Автор «' + info.family + '» запретил встраивание в документы — проверьте лицензию.', true);
             const sha = await Api.sha256(bytes);

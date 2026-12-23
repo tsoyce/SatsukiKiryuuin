@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# XSatsu Студия · установка/обновление на сервере (запускать от root по SSH).
-#   bash server-install.sh <коммит-или-ветка> [--with-cron]
+# XSatsu Студия · установка на сервере и обновление руками (запускать от root по SSH).
+#   bash server-install.sh <коммит-или-ветка> [--with-cron] [--deploy-key "ssh-ed25519 …"]
 # Что делает:
 #   1. Скачивает код из GitHub (репозиторий публичный) нужного коммита.
 #   2. Первый раз: создаёт базу MariaDB xsatsu и пользователя xsatsu@localhost со случайным паролем,
-#      /home/tsoy/xsatsu/config.php (пароль базы, код установки), каталог хранилища.
-#   3. Кладёт сервер в /home/tsoy/xsatsu/server и применяет миграции (php 8.4 из BrainyCP).
-#   4. Собирает новый сайт в o.utmns.ru.new (Студия + api/index.php), меняет местами со старым, старый удаляет.
-#   5. Проверяет https://o.utmns.ru/api/index.php?r=v1/health. Если API не отвечает, Студия всё равно работает
-#      (проекты в браузере), а скрипт печатает подсказки (например, open_basedir в пуле PHP закрывает /home/tsoy/xsatsu).
-#   6. С --with-cron добавляет tsoy задачи: резервная копия 03:15 и обслуживание 04:30.
+#      /home/tsoy/xsatsu/config.php (пароль базы, код установки), каталог хранилища и /etc/xsatsu-deploy.conf.
+#   3. Выкладывает код скриптом xsatsu-deploy.sh из того же коммита: копия, миграции, замена, проверка, откат при неудаче.
+#   4. С --with-cron добавляет tsoy задачи: резервная копия 03:15 и обслуживание 04:30.
+#   5. С --deploy-key включает автовыкладку: ставит xsatsu-deploy в /usr/local/sbin и разрешает ключу только его.
 # Настройки сервера (nginx, BrainyCP, PHP) скрипт не меняет.
 set -euo pipefail
-REF="${1:?Укажите коммит или ветку}"; WITH_CRON="${2:-}"
+REF="${1:?Укажите коммит или ветку}"; shift
+WITH_CRON=''; DEPLOY_KEY=''
+while [ $# -gt 0 ]; do case "$1" in
+  --with-cron) WITH_CRON=1 ;;
+  --deploy-key) DEPLOY_KEY="${2:-}"; shift
+    [[ "$DEPLOY_KEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ [A-Za-z0-9._@-]+)?$ ]] || { echo "Ключ — одна строка вида «ssh-ed25519 AAAA… имя»."; exit 1; } ;;
+  *) echo "Не понял параметр: $1"; exit 1 ;;
+esac; shift; done
 OWNER=tsoy; HOME_DIR=/home/tsoy; SITE=$HOME_DIR/sites/o.utmns.ru; BASE=$HOME_DIR/xsatsu
 URL=https://o.utmns.ru; REPO=tsoyce/SatsukiKiryuuin
 say() { printf '\n== %s\n' "$*"; }
@@ -63,44 +68,34 @@ else
 fi
 chmod 640 "$BASE/config.php"
 
-say "Сервер → $BASE/server"
-rm -rf "$BASE/server.new"; cp -r "$SRC/server" "$BASE/server.new"
-rm -rf "$BASE/server.old"; [ -d "$BASE/server" ] && mv "$BASE/server" "$BASE/server.old"
-mv "$BASE/server.new" "$BASE/server"; rm -rf "$BASE/server.old"
-chown -R $OWNER:$OWNER "$BASE"; chmod 750 "$BASE" "$BASE/storage"
-sudo -u $OWNER XS_CONFIG="$BASE/config.php" "$PHP" "$BASE/server/bin/migrate.php"
+chown -R $OWNER:$OWNER "$BASE/storage" "$BASE/config.php"; chown $OWNER:$OWNER "$BASE"; chmod 750 "$BASE" "$BASE/storage"
+cat > /etc/xsatsu-deploy.conf <<CFG
+SITE_DIR=$SITE
+BASE_DIR=$BASE
+SITE_OWNER=$OWNER
+PHP_BIN=$PHP
+SITE_URL=$URL
+CFG
 
-build_site() { # api/index.php подключает сервер из $BASE/server; config.php ищется рядом с server/ — это $BASE/config.php
-  rm -rf "$SITE.new"; cp -r "$SRC/app" "$SITE.new"; mkdir -p "$SITE.new/api"
-  sed "s#__XS_SERVER_DIR__#$BASE/server#" "$SRC/server/public/api-stub.php" > "$SITE.new/api/index.php"
-  # Вход через TSOY ID: /sso/login.php, callback.php, backchannel.php, install.php
-  mkdir -p "$SITE.new/sso"
-  for n in login callback backchannel install; do sed "s#__XS_SERVER_DIR__#$BASE/server#" "$SRC/server/public/sso-stub.php" > "$SITE.new/sso/$n.php"; done
-  # Служебные файлы панели и сертификатов (.well-known, .user.ini, .htaccess…) переносим из старого сайта.
-  # Каталог, который есть и в Студии (.well-known с манифестом портала), сливаем: чужие файлы в нём сохраняются.
-  if [ -d "$SITE" ]; then
-    for f in "$SITE"/.[!.]*; do
-      [ -e "$f" ] || continue
-      if [ ! -e "$SITE.new/$(basename "$f")" ]; then cp -a "$f" "$SITE.new/"
-      elif [ -d "$f" ] && [ -d "$SITE.new/$(basename "$f")" ]; then cp -an "$f/." "$SITE.new/$(basename "$f")/"; fi
-    done
-  fi
-  return 0 # без служебных файлов цикл кончается «ложью», и set -e молча обрывал выкладку
-}
-swap_site() {
-  chown -R $OWNER:$OWNER "$SITE.new"; find "$SITE.new" -type d -exec chmod 755 {} +; find "$SITE.new" -type f -exec chmod 644 {} +
-  rm -rf "$SITE.old"; mv "$SITE" "$SITE.old"; mv "$SITE.new" "$SITE"; rm -rf "$SITE.old"
-}
-health() { curl -fsS --max-time 20 "$URL/api/index.php?r=v1/health" || true; }
+say "Выкладка"
+VERSION=$(sed -nE "s/.*const VERSION = '([0-9.]+)'.*/\1/p" "$SRC/server/src/App.php" | head -1)
+tar -czf "$TMP/release.tar.gz" -C "$SRC" app server
+env -u SSH_ORIGINAL_COMMAND bash "$SRC/tools/deploy/xsatsu-deploy.sh" deploy "$VERSION" < "$TMP/release.tar.gz"
 
-say "Сайт"
-build_site
-swap_site
-sleep 1; H=$(health); echo "$H"
-echo "$H" | grep '"ok":true' >/dev/null && echo "Готово: Студия и API работают." || { echo "ВНИМАНИЕ: API не отвечает. Студия работает без сервера (проекты в браузере)."; grep -rh "open_basedir" /etc/php* /opt/brainycp 2>/dev/null | grep -i tsoy | head -3 || true; }
-curl -fsS -o /dev/null -w "Главная: %{http_code}\n" "$URL/"
+if [ -n "$DEPLOY_KEY" ]; then
+  say "Автовыкладка"
+  install -m 755 "$SRC/tools/deploy/xsatsu-deploy.sh" /usr/local/sbin/xsatsu-deploy
+  install -d -m 700 /root/.ssh; touch /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys
+  cp -p /root/.ssh/authorized_keys "/root/.ssh/authorized_keys.bak-xsatsu-$(date -u +%Y%m%d%H%M%S)"
+  # прежний ключ Студии заменяем, чужие строки не трогаем
+  grep -v 'command="/usr/local/sbin/xsatsu-deploy"' /root/.ssh/authorized_keys > "$TMP/keys" || true
+  [ -z "$(tail -c1 "$TMP/keys")" ] || echo >> "$TMP/keys"
+  printf 'command="/usr/local/sbin/xsatsu-deploy",restrict %s\n' "$DEPLOY_KEY" >> "$TMP/keys"
+  cat "$TMP/keys" > /root/.ssh/authorized_keys
+  echo "Ключ добавлен: им можно только check, deploy и rollback."
+fi
 
-if [ "$WITH_CRON" = "--with-cron" ]; then
+if [ -n "$WITH_CRON" ]; then
   say "cron для $OWNER"
   ( crontab -u $OWNER -l 2>/dev/null | grep -v 'xsatsu/server/bin/' ;
     echo "15 3 * * * XS_CONFIG=$BASE/config.php $PHP $BASE/server/bin/backup.php >> $BASE/storage/cron.log 2>&1";
