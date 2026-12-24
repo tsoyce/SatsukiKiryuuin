@@ -189,6 +189,19 @@ const ok = (r, status = 200) => { assert.strictEqual(r.status, status, JSON.stri
   ok(await b.call('PUT', 'v1/settings/user', {secret: 1}), 422);
   ok(await b.call('PUT', 'v1/settings/system', {registration: 'open'}), 403);
   assert.strictEqual(ok(await a.call('PUT', 'v1/settings/system', {registration: 'closed'})).system.registration, 'closed');
+  // 4.13: чат поддержки. Секрет не виден никому, местному аккаунту билет не даём, гостю тоже
+  const chat = 'https://tajelo.ru/c/0123456789abcdef01', secret = 'k'.repeat(64);
+  ok(await b.call('PUT', 'v1/admin/support', {chat}), 403);
+  ok(await a.call('PUT', 'v1/admin/support', {chat: 'https://evil.example/c/0123456789abcdef01'}), 422);
+  ok(await a.call('PUT', 'v1/settings/system', {supportChat: chat}), 422);
+  assert.deepStrictEqual(ok(await a.call('PUT', 'v1/admin/support', {chat, secret})), {chat, signed: true});
+  const seen = ok(await anon.call('GET', 'v1/settings'));
+  assert.strictEqual(seen.system.supportChat, chat);
+  assert.ok(!JSON.stringify(seen).includes(secret));
+  assert.strictEqual(ok(await anon.call('GET', 'v1/support/ticket')).ticket, '');
+  assert.strictEqual(ok(await a.call('GET', 'v1/support/ticket')).ticket, '', 'местный логин не выдаёт себя за номер TSOY ID');
+  assert.strictEqual(ok(await a.call('PUT', 'v1/admin/support', {chat: chat.replace('01', '02')})).signed, false, 'чужим секретом новый чат не подписываем');
+  assert.deepStrictEqual(ok(await a.call('PUT', 'v1/admin/support', {chat: ''})), {chat: '', signed: false});
   ok(await new Client().call('POST', 'v1/auth/register', {login: 'late', password: 'password3'}), 403);
   // Вход, неверный пароль, блокировка, смена пароля
   const c = new Client();

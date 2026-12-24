@@ -35,6 +35,7 @@
     download: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
     upload: '<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
     keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+    message: '<path d="M12 4c-5 0-9 3.3-9 7.5 0 2.3 1.2 4.3 3.1 5.7 0 1.1-.4 2.1-1.1 2.8 1.8 0 3.3-.6 4.5-1.5.8.2 1.6.3 2.5.3 5 0 9-3.3 9-7.3S17 4 12 4z"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     grip: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
     check: '<path d="m5 12 5 5 9-10"/>',

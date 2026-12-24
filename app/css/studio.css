@@ -729,3 +729,17 @@ b.accent { color: var(--accent); }
 .guest-form .consent { align-items: flex-start; gap: 10px; line-height: 1.45; }
 .guest-form .consent input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; }
 .guest-form .consent.invalid { color: var(--danger); }
+
+/* 4.13: чат поддержки — рамка сбоку, проект под ней остаётся рабочим */
+.support { position: fixed; right: 20px; bottom: 20px; z-index: 250; width: 400px; height: min(660px, calc(100dvh - 96px)); overflow: hidden; border-radius: 22px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 30px 80px -16px rgba(0,0,0,.45); }
+.support[hidden] { display: none; }
+.support iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; color-scheme: normal; opacity: 0; pointer-events: none; }
+.support.ready iframe { opacity: 1; pointer-events: auto; transition: opacity .2s; }
+.support-wait { height: 100%; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--muted); }
+.support-wait p { margin: 0; }
+[data-account].has-answer { position: relative; }
+[data-account].has-answer::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: #e5243b; box-shadow: 0 0 0 2px var(--panel); }
+@media (max-width: 560px), (max-height: 480px) {
+  .support { inset: var(--vv-top, 0) 0 auto; width: 100%; height: var(--vv-high, 100dvh); border-radius: 0; }
+  .support-open { overflow: hidden; }
+}
