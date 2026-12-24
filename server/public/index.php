@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
-use XSatsu\{App, Auth, Sso, SsoAdmin, Projects, Links, Assets, Settings, Admin, AdminAudit, AdminProjects, ServerStatus, SiteLibrary, Migrate, Forms, Fonts, RemoteImage, HttpError};
+use XSatsu\{App, Auth, Sso, Support, SsoAdmin, Projects, Links, Assets, Settings, Admin, AdminAudit, AdminProjects, ServerStatus, SiteLibrary, Migrate, Forms, Fonts, RemoteImage, HttpError};
 
 App::route('GET', '/v1/health', function () {
     $db = false; $schema = null; $pending = null;
@@ -73,6 +73,11 @@ App::route('GET', '/v1/fonts/site', fn() => SiteLibrary::fonts());
 App::route('GET', '/v1/settings', fn() => Settings::get());
 App::route('PUT', '/v1/settings/user', fn() => Settings::putUser());
 App::route('PUT', '/v1/settings/system', fn() => Settings::putSystem());
+
+// Чат поддержки (4.13)
+App::route('GET', '/v1/support/ticket', fn() => Support::ticket());
+App::route('GET', '/v1/admin/support', fn() => Support::get());
+App::route('PUT', '/v1/admin/support', fn() => Support::put());
 
 App::route('GET', '/v1/admin/overview', fn() => Admin::overview());
 App::route('GET', '/v1/admin/users', fn() => Admin::users());

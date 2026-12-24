@@ -21,6 +21,8 @@ final class Settings
             // Анкета гостя (4.9): кому человек даёт согласие и где лежит политика. Пусто — в анкете просто нет этой строки.
             'dataOperator' => ['', fn($v) => is_string($v) && mb_strlen($v) <= 200],
             'privacyUrl' => ['', fn($v) => is_string($v) && ($v === '' || (mb_strlen($v) <= 500 && preg_match('~^https?://[^\s"<>]+$~iu', $v)))],
+            // Чат поддержки (4.13): адрес окна, меняется через Support::put вместе с секретом подписи. Пусто — «Помощи» в меню нет.
+            'supportChat' => ['', fn($v) => is_string($v) && ($v === '' || preg_match(Support::CHAT, $v))],
             'auditDays' => [365, fn($v) => is_int($v) && $v >= 0 && $v <= 3650], // сколько хранить журнал; 0 — бессрочно
         ];
     }
@@ -52,6 +54,12 @@ final class Settings
         unset(self::$cache[$scope . ':' . $k]);
     }
 
+    /* Для Support: одна настройка сайта, проверенная вызывающим. */
+    public static function putOne(string $k, mixed $v): void
+    {
+        self::put('system', 0, $k, $v);
+    }
+
     public static function userAll(int $userId): array
     {
         $out = [];
@@ -80,7 +88,7 @@ final class Settings
         Auth::admin();
         $schema = self::systemSchema();
         foreach (App::body() as $k => $v) {
-            if (!isset($schema[$k])) throw new HttpError(422, 'Неизвестная настройка сайта «' . $k . '».');
+            if (!isset($schema[$k]) || $k === 'supportChat') throw new HttpError(422, 'Неизвестная настройка сайта «' . $k . '».');
             if (!$schema[$k][1]($v)) throw new HttpError(422, 'Недопустимое значение «' . $k . '».');
             self::put('system', 0, $k, $v);
         }

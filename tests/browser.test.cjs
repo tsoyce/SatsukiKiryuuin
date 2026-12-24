@@ -162,6 +162,18 @@ async function walk(browser, profile, login) {
       await p.waitForSelector('#admin .adm-table tbody tr'); assert.ok(await p.evaluate(() => !admin.classList.contains('nav-open')), 'меню не закрылось');
       await p.waitForFunction(() => [...document.querySelectorAll('#admin .adm-table tbody tr:first-child td')].filter(td => td.dataset.label && td.offsetHeight).length >= 5);
     } else assert.ok(await p.evaluate(() => document.querySelector('.adm-main').clientWidth > innerWidth * .7), 'раздел сжат');
+    at('помощь'); // чат подставной: проверяем, что рамка открывается, понимает «закрыть» и не живёт после выхода
+    await p.context().route('https://tajelo.ru/**', r => r.fulfill({contentType: 'text/html', body: `<button onclick="parent.postMessage({sitechat: 'close'}, '*')">x</button><script>
+      addEventListener('message', e => { if (e.data.sitechat === 'init') document.body.dataset.page = e.data.page.url; }); parent.postMessage({sitechat: 'ready'}, '*')</script>`}));
+    await p.evaluate(() => { location.hash = '#/admin/settings'; });
+    await p.fill('[name=supportChat]', '<script src="https://tajelo.ru/public/modules/sitechat/chat.js" data-chat="0123456789abcdef01" defer></' + 'script>');
+    await p.click('.adm-settings .btn.primary'); await p.waitForFunction(() => XS.UI.Support.available());
+    await p.evaluate(() => XS.UI.Support.open());
+    const help = p.frameLocator('.support.ready iframe');
+    assert.strictEqual(await help.locator('body[data-page]').getAttribute('data-page'), BASE, 'чату ушёл лишний адрес');
+    await noOverflow(p, step);
+    await help.locator('button').click(); await p.waitForSelector('.support', {state: 'hidden'});
+    await api(p, 'PUT', 'v1/admin/support', {chat: ''});
     for (const s of ['users', 'projects', 'storage', 'library', 'settings', 'server', 'sso']) {
       at('управление: ' + s);
       await p.evaluate(x => { location.hash = '#/admin/' + x; }, s);

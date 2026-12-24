@@ -105,6 +105,14 @@ const errorOf = loc => new URL(loc, RP).searchParams.get('sso_error');
   assert.strictEqual(r.status, 302); assert.strictEqual(r.location, '/#/admin');
   st = ok(await admin.api('GET', 'v1/auth/state'));
   assert.strictEqual(st.user.login, 'admin'); assert.strictEqual(st.user.role, 'admin'); assert.strictEqual(st.user.sso, true);
+  // 4.13: билет для чата поддержки подписан секретом чата и говорит номер TSOY ID
+  const chatKey = '0123456789abcdef01', chatSecret = 's'.repeat(64);
+  ok(await admin.api('PUT', 'v1/admin/support', {chat: 'https://tajelo.ru/c/' + chatKey, secret: chatSecret}));
+  const [th, tp, ts] = ok(await admin.api('GET', 'v1/support/ticket')).ticket.split('.');
+  assert.strictEqual(ts, crypto.createHmac('sha256', chatSecret).update(th + '.' + tp).digest('base64url'));
+  const said = JSON.parse(Buffer.from(tp, 'base64url'));
+  assert.deepStrictEqual([said.aud, said.sub, said.name], [chatKey, 'owner-sub', st.user.name]);
+  assert.ok(said.exp > Date.now() / 1000 && said.exp < Date.now() / 1000 + 900);
 
   // Новый человек: заводится с обычной ролью, логин свободный
   ok(await admin.api('POST', 'v1/admin/users', {login: 'maria', password: 'password2'}));

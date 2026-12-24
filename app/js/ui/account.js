@@ -168,6 +168,7 @@
     });
     document.querySelectorAll('[data-server-only]').forEach(el => { el.hidden = !u; });
     document.querySelectorAll('[data-admin-only]').forEach(el => { el.hidden = u?.role !== 'admin'; });
+    UI.Support?.sync();
     UI.Settings?.redraw && $('settingsDialog')?.open && UI.Settings.redraw();
   }
   function isDark() {
@@ -194,6 +195,7 @@
       + item('theme', dark ? 'sun' : 'moon', dark ? 'Светлая тема' : 'Тёмная тема')
       + item('settings', 'settings', 'Настройки')
       + (inEditor ? item('keys', 'keyboard', 'Горячие клавиши', '<span class="muted small">F1</span>') : '')
+      + (UI.Support?.available() ? item('support', 'message', 'Помощь') : '')
       + item('whatsNew', 'sparkle', 'Что нового')
       + (u ? '<hr>' + item('logout', 'logout', 'Выйти') : '');
     // на телефоне в редакторе кнопка «Я» скрыта, меню открывает «⋯ → Аккаунт» — встаём под «⋯», а не за край экрана
@@ -210,6 +212,7 @@
       else if (a === 'admin') location.hash = '#/admin';
       else if (a === 'theme') UI.Prefs.set({theme: isDark() ? 'light' : 'dark'}, {from});
       else if (a === 'keys') UI.Keys.help();
+      else if (a === 'support') UI.Support.open();
       else if (a === 'whatsNew') UI.WhatsNew?.open();
       else UI.Settings.open(a === 'account' ? 'account' : undefined);
     });

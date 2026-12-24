@@ -193,7 +193,7 @@
     'font.add': 'Шрифт сайта', 'font.delete': 'Шрифт сайта удалён',
     'sso.install': 'TSOY ID: установка', 'sso.link': 'TSOY ID: связан аккаунт', 'sso.role': 'TSOY ID: права', 'sso.event': 'TSOY ID: событие', 'sso.secret': 'TSOY ID: новый секрет', 'sso.off': 'TSOY ID: отключён', 'sso.only': 'TSOY ID: вход только через него',
   };
-  const KEYS = {registration: 'регистрация', localMode: 'работа без входа', siteName: 'название', notice: 'объявление', trashDays: 'корзина', auditDays: 'журнал', defaultQuotaMb: 'квота по умолчанию', maintenance: 'режим обслуживания', maintenanceText: 'текст о работах',
+  const KEYS = {registration: 'регистрация', localMode: 'работа без входа', siteName: 'название', notice: 'объявление', supportChat: 'чат поддержки', trashDays: 'корзина', auditDays: 'журнал', defaultQuotaMb: 'квота по умолчанию', maintenance: 'режим обслуживания', maintenanceText: 'текст о работах',
     files: 'файлов', trash: 'корзина', sessions: 'сеансов', attempts: 'попыток входа', rate: 'отметок', links: 'ссылок', audit: 'журнал', note: 'заметка',
     role: 'роль', status: 'статус', on: 'включено', via: 'через', events: 'события', client_id: 'client_id', owner: 'владелец', name: 'имя', email: 'почта', quotaMb: 'квота', password: 'пароль', reason: 'причина', login: 'логин', title: 'название', permission: 'права', label: 'для кого', to: 'кому', projects: 'проектов', from: 'от', expired: 'истёкших', ended: 'сеансов', uses: 'мест', days: 'дней', rows: 'строк', by: 'гость'};
   const VALUES = {sso: 'TSOY ID', admin: 'администратор', user: 'пользователь', blocked: 'заблокирован', active: 'активен', view: 'просмотр', edit: 'правка'};
@@ -243,7 +243,7 @@
 
   /* ---------- раздел «Настройки сайта» ---------- */
   async function settings(ctx) {
-    const sys = (await H.api('GET', 'v1/settings')).system;
+    const [{system: sys}, help] = await Promise.all([H.api('GET', 'v1/settings'), H.api('GET', 'v1/admin/support')]);
     if (!ctx.alive()) return;
     const check = (name, label, hint = '') => `<label class="adm-switch"><input type="checkbox" name="${name}" ${sys[name] ? 'checked' : ''}><span class="sw"></span><span><b>${label}</b>${hint ? `<small class="muted">${hint}</small>` : ''}</span></label>`;
     ctx.body.innerHTML = `<form class="adm-settings">
@@ -259,6 +259,10 @@
       <section class="adm-card"><h3>Анкеты гостей</h3>
         ${H.field('Кто обрабатывает данные', 'dataOperator', 'text', sys.dataOperator, 'maxlength="200" placeholder="Название организации"', 'Имя появится рядом с согласием в анкете.')}
         ${H.field('Ссылка на политику обработки данных', 'privacyUrl', 'url', sys.privacyUrl, 'maxlength="500" placeholder="https://…"', 'Пусто — в анкете останется только согласие.')}
+      </section>
+      <section class="adm-card"><h3>Помощь</h3>
+        ${H.field('Код чата из Tajelo', 'supportChat', 'text', help.chat, 'maxlength="2000" autocomplete="off" placeholder="https://tajelo.ru/c/…"', 'Пусто — «Помощи» в меню нет. В чате разрешите адрес ' + esc(location.origin) + '.')}
+        ${H.field('Секрет чата', 'supportSecret', 'password', '', 'maxlength="255" autocomplete="new-password"' + (help.signed ? ' placeholder="Сохранён"' : ''), 'С ним видно, кто пишет. Без него все пишут гостями.')}
       </section>
       <section class="adm-card"><h3>Хранение</h3>
         <div class="adm-row3">
@@ -281,6 +285,9 @@
       v.registration = form.querySelector('[name=registration]:checked')?.value || sys.registration;
       for (const k of ['trashDays', 'auditDays', 'defaultQuotaMb']) v[k] = Math.max(0, Math.round(+v[k] || 0));
       if (v.trashDays < 1) v.trashDays = 1;
+      const support = {chat: UI.Support.parse(v.supportChat), secret: v.supportSecret};
+      delete v.supportChat; delete v.supportSecret;
+      if (support.chat !== help.chat || support.secret) await H.api('PUT', 'v1/admin/support', support);
       const r = await H.api('PUT', 'v1/settings/system', v);
       if (Api.state) { Api.state.system = r.system; Api.state.registration = r.system.registration; }
       UI.Account.paintNotice?.();
